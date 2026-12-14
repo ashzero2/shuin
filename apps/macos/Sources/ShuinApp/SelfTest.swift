@@ -21,7 +21,7 @@ enum SelfTest {
         setvbuf(stdout, nil, _IONBF, 0)  // keep stdout ordered with AppKit's stderr warnings
         step("initial state")
         await settle()
-        let demoLive = DemoData.notes().filter { !$0.trashed }.count
+        let demoLive = DemoData.notes().filter { !$0.trashed }.count + DemoData.dailyNotes().count
         expect(model.notes.count == demoLive, "initial list has \(demoLive) live notes, got \(model.notes.count)")
         expect(model.selectedNoteID == model.notes.first?.id, "first note is selected on launch")
         expect(model.notes.first?.title == "Welcome to Shuin", "pinned, most recently edited note is first")
@@ -120,6 +120,8 @@ enum SelfTest {
         await welcome(model)
         await tagManagement(model)
         await capture()
+        await dailyJournal(model)
+        await dailyCarryover()
         finish()
     }
 

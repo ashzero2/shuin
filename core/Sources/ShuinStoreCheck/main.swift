@@ -52,16 +52,16 @@ func run() throws {
     try store.insert([n1, n2, n3, n4, n5, n6, n7, n8])
 
     let counts = try store.counts(now: now, calendar: utc)
-    expectEqual(counts, SidebarCounts(all: 6, untagged: 2, todo: 1, today: 5, pinned: 1, trash: 1), "sidebar counts")
+    expectEqual(counts, SidebarCounts(all: 6, untagged: 2, todo: 1, today: 0, pinned: 1, trash: 1), "sidebar counts")
 
     func list(_ f: NoteFilter, _ search: String? = nil) throws -> Set<String> {
-        titles(try store.notes(in: f, search: search, now: now, calendar: utc))
+        titles(try store.notes(in: f, search: search))
     }
     expectEqual(
         try list(.all), ["Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Theta"], "all excludes trashed and archived")
     expectEqual(try list(.untagged), ["Gamma", "Theta"], "untagged")
     expectEqual(try list(.todo), ["Alpha"], "todo")
-    expectEqual(try list(.today), ["Alpha", "Beta", "Gamma", "Delta", "Epsilon"], "today")
+    expectEqual(try list(.today), [], "today lists only daily notes")
     expectEqual(try list(.pinned), ["Epsilon"], "pinned")
     expectEqual(try list(.trash), ["Zeta"], "trash")
     expectEqual(try list(.archive), ["Eta"], "archive")
@@ -71,7 +71,7 @@ func run() throws {
     expectEqual(try list(.tag("work/inbox")), ["Beta"], "nested tag")
     expectEqual(try list(.tag("workshop")), ["Delta"], "prefix-sibling tag")
     expectEqual(try list(.tag("work/pro")), [], "partial segment is not a tag match")
-    expectEqual(try store.notes(in: .all, now: now, calendar: utc).first?.title, "Epsilon", "pinned note sorts first")
+    expectEqual(try store.notes(in: .all).first?.title, "Epsilon", "pinned note sorts first")
 
     let tree = try store.tagTree()
     expectEqual(tree.map(\.id), ["personal", "work", "workshop"], "tag tree roots")
@@ -253,6 +253,66 @@ func captures() throws {
     expect(fresh != nil && fresh?.id != first?.id, "a trashed daily note is not reused")
     let tomorrow = try store.capture("Next", to: .daily, now: now.addingTimeInterval(86_400), calendar: utc)
     expectEqual(tomorrow?.title, "2026-11-28", "a new day gets a new daily note")
+}
+
+// MARK: Daily notes and carryover (RULES.md section 11)
+
+func dailyNotes() throws {
+    let store = try NoteStore.inMemory()
+    let day = { (n: Int) in now.addingTimeInterval(Double(n) * 86_400) }
+
+    expectEqual(
+        try store.openToday(create: false, now: now, calendar: utc), TodayResult(note: nil, created: false, moved: 0),
+        "nothing to carry and create off makes no note")
+    let first = try store.openToday(template: "## Today", now: now, calendar: utc)
+    expectEqual(first.note?.body, "# 2026-11-27\n## Today\n\n#daily", "a new day is made from the template")
+    expect(first.created, "and reports it was created")
+    let again = try store.openToday(template: "## Today", now: now, calendar: utc)
+    expectEqual(again.note?.id, first.note?.id, "opening today twice reuses the note")
+    expect(!again.created, "without creating another")
+
+    let older = try store.createNote(body: "# 2026-11-25\n- [ ] renew domain\n  - registrar login\n- [x] done\n#daily")
+    let notDaily = try store.createNote(body: "# 2026-11-26\n- [ ] not tagged daily")
+    try store.createNote(body: "# 2026-12-01\n- [ ] a future day\n#daily")
+    let trashed = try store.createNote(body: "# 2026-11-24\n- [ ] in trash\n#daily")
+    try store.trash(id: trashed.id)
+    let id = first.note!.id
+    _ = try store.updateBody(id: id, "# 2026-11-27\n## Today\n- [ ] today's own\n\n#daily", now: now)
+
+    expectEqual(try store.pendingCarryover(now: now, calendar: utc), 1, "pending counts items without writing")
+    expectEqual(try store.note(id: older.id)?.body.contains("[>]"), false, "the dry run writes nothing")
+
+    let carried = try store.openToday(now: now, calendar: utc)
+    expectEqual(carried.moved, 1, "one item carried")
+    expectEqual(
+        carried.note?.body,
+        "# 2026-11-27\n## Carried over\n- [ ] renew domain\n  - registrar login\n\n## Today\n"
+            + "- [ ] today's own\n\n#daily", "the item lands under Carried over")
+    expectEqual(
+        try store.note(id: older.id)?.body, "# 2026-11-25\n- [>] renew domain\n  - registrar login\n- [x] done\n#daily",
+        "the old day keeps a migrated line")
+    expectEqual(try store.note(id: older.id)?.hasOpenTodo, false, "and has no open todo left")
+    expectEqual(try store.note(id: older.id)?.dirty, true, "and is queued for sync")
+    expectEqual(try store.note(id: notDaily.id)?.body, "# 2026-11-26\n- [ ] not tagged daily", "non-daily notes stay")
+    expectEqual(try store.note(id: trashed.id)?.body, "# 2026-11-24\n- [ ] in trash\n#daily", "trashed days stay")
+    expectEqual(try store.openToday(now: now, calendar: utc).moved, 0, "carrying again moves nothing")
+    expectEqual(try store.counts(now: now, calendar: utc).today, 2, "Today counts open tasks in today's note")
+
+    let tomorrow = try store.openToday(create: false, now: day(1), calendar: utc)
+    expectEqual(tomorrow.moved, 2, "tomorrow takes today's open tasks")
+    expectEqual(
+        tomorrow.note?.body,
+        "# 2026-11-28\n## Carried over\n- [ ] renew domain\n  - registrar login\n"
+            + "- [ ] today's own\n\n#daily", "into a new note even with create off")
+    expectEqual(
+        try store.notes(in: .today).map(\.title), ["2026-12-01", "2026-11-28", "2026-11-27", "2026-11-25"],
+        "the journal lists daily notes, newest day first")
+
+    let captured = try store.capture("Standup", to: .daily, now: day(2), calendar: utc)
+    expectEqual(
+        captured?.body,
+        "# 2026-11-29\n## Carried over\n- [ ] renew domain\n  - registrar login\n- [ ] today's own\n\n"
+            + "#daily\n\nStandup", "a capture that makes the day carries over first")
 }
 
 // MARK: Sync rules (no rule may lose an edit)
@@ -588,6 +648,9 @@ func perf() throws {
     try avg("list: tag area3 (with descendants)") { _ = try store.notes(in: .tag("area3"), limit: 200) }
     try avg("list: todo") { _ = try store.notes(in: .todo, limit: 200) }
     try avg("sidebar counts") { _ = try store.counts(now: now, calendar: utc) }
+    try avg("open today (carryover scan)", budget: 50) {
+        _ = try store.openToday(create: false, now: now, calendar: utc)
+    }
     try avg("tag tree") { _ = try store.tagTree() }
     var edits = 0
     let target = try store.notes(in: .all, limit: 1)[0]
@@ -601,6 +664,7 @@ do {
     try run()
     try tagEdits()
     try captures()
+    try dailyNotes()
     try syncRules()
     if !CommandLine.arguments.contains("--no-perf") { try perf() }
 } catch {

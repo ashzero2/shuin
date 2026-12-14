@@ -3,10 +3,12 @@ package app.shuin.android.data
 import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
+import app.shuin.core.JournalDay
 import app.shuin.core.NoteFilter
 import app.shuin.core.NoteRow
 import app.shuin.core.SidebarCounts
 import app.shuin.core.TagNode
+import app.shuin.core.TodayResult
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -68,11 +70,30 @@ class FakeNotesRepository : NotesRepository {
 
     val captures = mutableListOf<Pair<String, CaptureDestination>>()
 
-    override suspend fun capture(text: String, destination: CaptureDestination): NoteRow? {
+    override suspend fun capture(text: String, destination: CaptureDestination, dailyTemplate: String): NoteRow? {
         captures += text to destination
         if (text.isBlank()) return null
         return create(text)
     }
+
+    /** Days for [journal], newest first; carryover itself is pinned by spec/fixtures/daily.json. */
+    var journalDays: List<JournalDay> = emptyList()
+    var pending = 0
+    val todayOpens = mutableListOf<Pair<String, Boolean>>()
+
+    override suspend fun openToday(template: String, create: Boolean): TodayResult {
+        todayOpens += template to create
+        val moved = pending.also { pending = 0 }
+        val existing = notes["today"]
+        if (existing == null && !create && moved == 0) return TodayResult(null, false, 0)
+        if (existing != null) return TodayResult(existing, false, moved)
+        add("today", "# today\n$template", title = "today")
+        return TodayResult(notes.getValue("today"), true, moved)
+    }
+
+    override suspend fun pendingCarryover() = pending
+
+    override suspend fun journal() = journalDays
 
     /** Names containing `#` are rejected, like the core does; others are trimmed. */
     override suspend fun normalizedTag(name: String): String? =

@@ -11,7 +11,7 @@ struct NoteListView: View {
         VStack(spacing: 0) {
             NoteListHeader()
             if model.isSearching { NoteSearchField() }
-            list
+            if model.sidebar == .today && model.search.isEmpty { JournalView() } else { list }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NoticeBanner() }
         .background(palette.list)
@@ -29,6 +29,20 @@ struct NoteListView: View {
             }
         } message: {
             Text("A note that has never synced is gone for good.")
+        }
+        .alert(
+            "Bring open todos into today?",
+            isPresented: Binding(
+                get: { model.carryoverPrompt != nil },
+                set: { if !$0 { model.carryoverPrompt = nil } })
+        ) {
+            Button("Bring Them In") { model.answerCarryoverPrompt(bringIn: true) }
+            Button("Not Now", role: .cancel) { model.answerCarryoverPrompt(bringIn: false) }
+        } message: {
+            let n = model.carryoverPrompt ?? 0
+            Text(
+                "\(n == 1 ? "1 open todo is" : "\(n) open todos are") in earlier daily notes. Each day Shuin moves "
+                    + "open todos into today's note and marks the old line as moved, so past days show what slipped.")
         }
     }
 
@@ -276,7 +290,7 @@ struct EmptyListState: View {
         case .trash?: return "Trash is empty"
         case .todo?: return "Nothing to do"
         case .pinned?: return "No pinned notes"
-        case .today?: return "Nothing today"
+        case .today?: return "No daily notes"
         default: return "No notes"
         }
     }

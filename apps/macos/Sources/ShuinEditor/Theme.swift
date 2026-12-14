@@ -7,6 +7,8 @@ extension NSAttributedString.Key {
     static let shuinBullet = NSAttributedString.Key("shuin.bullet")
     /// On the `[ ]` / `[x]` of a task item: whether it is checked. Drawn as a rounded box.
     static let shuinCheckbox = NSAttributedString.Key("shuin.checkbox")
+    /// On the `[>]` of a migrated task: drawn as a dashed box with an arrow, never toggled.
+    static let shuinMigratedBox = NSAttributedString.Key("shuin.migratedBox")
     static let shuinQuote = NSAttributedString.Key("shuin.quote")
     static let shuinRule = NSAttributedString.Key("shuin.rule")
     static let shuinImage = NSAttributedString.Key("shuin.image")

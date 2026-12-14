@@ -41,6 +41,12 @@ sealed interface NoteFilter {
 
 enum class NoteSort { UPDATED, CREATED, TITLE }
 
+/** Opening today (spec/RULES.md section 11): [note] is null only when nothing was made or carried. */
+data class TodayResult(val note: NoteRow?, val created: Boolean, val moved: Int)
+
+/** A daily note in the journal; [day] is `YYYY-MM-DD`. [migrated] tasks slipped to a later day. */
+data class JournalDay(val id: String, val day: String, val done: Int, val open: Int, val migrated: Int)
+
 sealed interface CaptureDestination {
     val code: Int
     /** A new note, tagged [tag] unless null. */
@@ -78,10 +84,28 @@ class ShuinStore(path: String) : AutoCloseable {
     fun create(body: String = ""): NoteRow = row(JSONObject(ShuinCore.storeCreate(live(), body)))
 
     /** Saves captured text (spec/RULES.md section 10); null when it was blank. */
-    fun capture(text: String, destination: CaptureDestination): NoteRow? {
+    fun capture(text: String, destination: CaptureDestination, dailyTemplate: String = ""): NoteRow? {
         val tag = (destination as? CaptureDestination.Note)?.tag.orEmpty()
-        val raw = ShuinCore.storeCapture(live(), text, destination.code, tag)
+        val raw = ShuinCore.storeCapture(live(), text, destination.code, tag, dailyTemplate)
         return if (raw == "null") null else row(JSONObject(raw))
+    }
+
+    /** Carries open tasks into today and returns today's daily note, made from [template] if [create]. */
+    fun openToday(template: String = "", create: Boolean = true): TodayResult {
+        val o = JSONObject(ShuinCore.storeOpenToday(live(), template, create))
+        val note = if (o.isNull("note")) null else row(o.getJSONObject("note"))
+        return TodayResult(note, o.getBoolean("created"), o.getInt("moved"))
+    }
+
+    /** How many items carryover would move into today; writes nothing. */
+    fun pendingCarryover(): Int = ShuinCore.storePendingCarryover(live())
+
+    fun journal(): List<JournalDay> {
+        val a = JSONArray(ShuinCore.storeJournal(live()))
+        return List(a.length()) {
+            val o = a.getJSONObject(it)
+            JournalDay(o.getString("id"), o.getString("day"), o.getInt("done"), o.getInt("open"), o.getInt("migrated"))
+        }
     }
 
     /** Saves [text] typed on top of [base]; see [EditOutcome] for what the editor must do next. */

@@ -5,9 +5,11 @@ import androidx.lifecycle.viewModelScope
 import app.shuin.android.data.NoteQuery
 import app.shuin.android.data.NotesRepository
 import app.shuin.android.data.SidebarData
+import app.shuin.android.data.settings.SettingsStore
 import app.shuin.android.data.sync.SyncController
 import app.shuin.android.data.sync.SyncNotice
 import app.shuin.android.data.sync.SyncState
+import app.shuin.core.JournalDay
 import app.shuin.core.NoteRow
 import app.shuin.core.NoteSort
 import app.shuin.core.SidebarCounts
@@ -23,6 +25,8 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
 
 data class NotesUiState(
     val selection: SidebarItem = SidebarItem.All,
@@ -39,9 +43,34 @@ data class NotesUiState(
     val notice: SyncNotice? = null,
 )
 
+/** The Today view's calendar and days (ADR-011); [days] is null outside Today and until loaded. */
+data class JournalUiState(
+    val month: YearMonth = YearMonth.now(),
+    val today: LocalDate = LocalDate.now(),
+    val days: List<JournalDay>? = null,
+    /** Open tasks in earlier days, asked about once before carryover first runs on its own. */
+    val carryoverPrompt: Int? = null,
+)
+
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
-class NotesViewModel(private val repository: NotesRepository, private val sync: SyncController) : ViewModel() {
+class NotesViewModel(
+    private val repository: NotesRepository,
+    private val sync: SyncController,
+    private val settings: SettingsStore,
+) : ViewModel() {
     private val selection = MutableStateFlow<SidebarItem>(SidebarItem.All)
+    private val month = MutableStateFlow(YearMonth.now())
+    private val prompt = MutableStateFlow<Int?>(null)
+    // "Not now" on that prompt lasts until the app restarts, not just until the next resume.
+    private var carryoverDeferred = false
+
+    val journal: StateFlow<JournalUiState> =
+        combine(selection, repository.changes, month, prompt) { item, _, shown, asking -> Triple(item, shown, asking) }
+            .mapLatest { (item, shown, asking) ->
+                val days = if (item == SidebarItem.Today) repository.journal() else null
+                JournalUiState(shown, LocalDate.now(), days, asking)
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), JournalUiState())
     private val searching = MutableStateFlow(false)
     private val search = MutableStateFlow("")
     private val searchRevision = MutableStateFlow(0)
@@ -104,15 +133,54 @@ class NotesViewModel(private val repository: NotesRepository, private val sync: 
 
     fun toggleTag(path: String) = expanded.update { if (path in it) it - path else it + path }
 
-    /** Inside a tag a new note starts tagged; views that can't show an empty note fall back to all notes. */
+    /** Inside a tag a new note starts tagged; in Today it is today's note; other views fall back to all notes. */
     fun newNote(onCreated: (String) -> Unit) {
         val current = selection.value
+        if (current == SidebarItem.Today) return openToday(onCreated)
         val tag = (current as? SidebarItem.Tag)?.path
-        if (current !is SidebarItem.Tag && current != SidebarItem.All && current != SidebarItem.Today) {
-            select(SidebarItem.All)
-        }
+        if (current !is SidebarItem.Tag && current != SidebarItem.All) select(SidebarItem.All)
         closeSearch()
         viewModelScope.launch { onCreated(repository.newNote(tag).id) }
+    }
+
+    /** Carries open tasks over, then opens today's daily note, made from the template if missing. */
+    fun openToday(onOpen: (String) -> Unit) {
+        prompt.value = null
+        settings.update { it.copy(carryoverAsked = true) }
+        month.value = YearMonth.now()
+        viewModelScope.launch {
+            repository.openToday(settings.settings.value.dailyTemplate).note?.let { onOpen(it.id) }
+        }
+    }
+
+    /** A day with a note opens it; today is made if missing; other empty days do nothing. */
+    fun openDay(day: LocalDate, onOpen: (String) -> Unit) {
+        if (day == LocalDate.now()) return openToday(onOpen)
+        journal.value.days?.firstOrNull { it.day == day.toString() }?.let { onOpen(it.id) }
+    }
+
+    fun shiftMonth(by: Long) = month.update { it.plusMonths(by) }
+
+    fun showThisMonth() {
+        month.value = YearMonth.now()
+    }
+
+    /** On launch and each return to the app; asks once before the first automatic run. */
+    fun carryOverIfNeeded() {
+        if (carryoverDeferred || prompt.value != null) return
+        viewModelScope.launch {
+            if (!settings.settings.value.carryoverAsked) {
+                val pending = repository.pendingCarryover()
+                if (pending > 0) prompt.value = pending else settings.update { it.copy(carryoverAsked = true) }
+                return@launch
+            }
+            repository.openToday(settings.settings.value.dailyTemplate, create = false)
+        }
+    }
+
+    fun answerCarryover(bringIn: Boolean, onOpen: (String) -> Unit) {
+        prompt.value = null
+        if (bringIn) openToday(onOpen) else carryoverDeferred = true
     }
 
     fun setPinned(id: String, pinned: Boolean) = launch { repository.setPinned(id, pinned) }

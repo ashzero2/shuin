@@ -22,7 +22,7 @@ data class CaptureUiState(
 
 class CaptureViewModel(
     private val repository: NotesRepository,
-    settings: SettingsStore,
+    private val settings: SettingsStore,
     initialText: String = "",
 ) : ViewModel() {
     // Read once: a Settings change while the sheet is open shouldn't move where the text goes.
@@ -38,7 +38,8 @@ class CaptureViewModel(
         if (current.text.isBlank()) return onDone(null)
         mutable.update { it.copy(saving = true, failed = false) }
         viewModelScope.launch {
-            val saved = runCatching { repository.capture(current.text, current.destination) }
+            val template = settings.settings.value.dailyTemplate
+            val saved = runCatching { repository.capture(current.text, current.destination, template) }
             mutable.update { it.copy(saving = false, failed = saved.isFailure) }
             saved.onSuccess { onDone(if (it == null) null else current.destination) }
         }

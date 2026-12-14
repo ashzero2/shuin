@@ -1,5 +1,6 @@
 import CJNI
 import Foundation
+import ShuinCore
 import ShuinStore
 
 // The store half of the facade for app.shuin.core.ShuinStore. A store crosses to Kotlin as an opaque
@@ -134,13 +135,56 @@ public func storeCreate(_ env: Env, _ this: jobject?, _ handle: jlong, _ body: j
 /// `destination` 0 is a new note tagged `tag` (none when empty), 1 the daily note. JSON `null` for blank text.
 @_cdecl("Java_app_shuin_core_ShuinCore_storeCapture")
 public func storeCapture(
-    _ env: Env, _ this: jobject?, _ handle: jlong, _ text: jstring?, _ destination: jint, _ tag: jstring?
+    _ env: Env, _ this: jobject?, _ handle: jlong, _ text: jstring?, _ destination: jint, _ tag: jstring?,
+    _ template: jstring?
 ) -> jstring? {
     run(env, nil) {
         let tag = swiftString(env, tag)
         let note = try store(handle).capture(
-            swiftString(env, text), to: destination == 1 ? .daily : .note(tag: tag.isEmpty ? nil : tag))
+            swiftString(env, text), to: destination == 1 ? .daily : .note(tag: tag.isEmpty ? nil : tag),
+            dailyTemplate: swiftString(env, template))
         return try json(env, note.map { NoteRecord($0, withBody: true) })
+    }
+}
+
+private struct TodayRecord: Encodable {
+    let note: NoteRecord?
+    let created: Bool
+    let moved: Int
+}
+
+private struct JournalRecord: Encodable {
+    let id, day: String
+    let done, open, migrated: Int
+}
+
+/// Carryover for today (spec/RULES.md section 11), then today's daily note with its body.
+@_cdecl("Java_app_shuin_core_ShuinCore_storeOpenToday")
+public func storeOpenToday(
+    _ env: Env, _ this: jobject?, _ handle: jlong, _ template: jstring?, _ create: jboolean
+) -> jstring? {
+    run(env, nil) {
+        let r = try store(handle).openToday(template: swiftString(env, template), create: create != 0)
+        let note = r.note.map { NoteRecord($0, withBody: true) }
+        return try json(env, TodayRecord(note: note, created: r.created, moved: r.moved))
+    }
+}
+
+@_cdecl("Java_app_shuin_core_ShuinCore_storePendingCarryover")
+public func storePendingCarryover(_ env: Env, _ this: jobject?, _ handle: jlong) -> jint {
+    run(env, 0) { jint(try store(handle).pendingCarryover()) }
+}
+
+/// Daily notes, newest day first, with their task counts.
+@_cdecl("Java_app_shuin_core_ShuinCore_storeJournal")
+public func storeJournal(_ env: Env, _ this: jobject?, _ handle: jlong) -> jstring? {
+    run(env, nil) {
+        let rows = try store(handle).notes(in: .today).compactMap { note -> JournalRecord? in
+            guard let day = Daily.day(of: note.body) else { return nil }
+            let c = Daily.counts(in: note.body)
+            return JournalRecord(id: note.id, day: day, done: c.done, open: c.open, migrated: c.migrated)
+        }
+        return try json(env, rows)
     }
 }
 

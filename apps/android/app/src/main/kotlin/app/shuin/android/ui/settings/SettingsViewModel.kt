@@ -68,6 +68,7 @@ class SettingsViewModel(
     }
 
     fun setCaptureTarget(target: CaptureTarget) = store.update { it.copy(captureTarget = target) }
+    fun setDailyTemplate(template: String) = store.update { it.copy(dailyTemplate = template) }
 
     /** Saves the capture tag (blank clears it); [onDone] gets false, and nothing is saved, when it can't be a tag. */
     fun setCaptureTag(name: String, onDone: (Boolean) -> Unit) {

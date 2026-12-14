@@ -31,6 +31,10 @@ data class Settings(
     val captureTarget: CaptureTarget = CaptureTarget.INBOX,
     /** A normalised tag path for [CaptureTarget.NEW_NOTE], or empty for none. */
     val captureTag: String = "",
+    /** Starts each new daily note (RULES.md section 11); per device, like the Mac. */
+    val dailyTemplate: String = "",
+    /** The one-time question before carryover first runs on its own has been answered. */
+    val carryoverAsked: Boolean = false,
 ) {
     val captureDestination: CaptureDestination
         get() = when (captureTarget) {
@@ -76,6 +80,8 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
             trashRetention = enumOr(prefs.getString(TRASH, null), d.trashRetention),
             captureTarget = enumOr(prefs.getString(CAPTURE_TARGET, null), d.captureTarget),
             captureTag = prefs.getString(CAPTURE_TAG, null) ?: d.captureTag,
+            dailyTemplate = prefs.getString(DAILY_TEMPLATE, null) ?: d.dailyTemplate,
+            carryoverAsked = prefs.getBoolean(CARRYOVER_ASKED, d.carryoverAsked),
         )
     }
 
@@ -89,6 +95,8 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
         putString(TRASH, s.trashRetention.name)
         putString(CAPTURE_TARGET, s.captureTarget.name)
         putString(CAPTURE_TAG, s.captureTag)
+        putString(DAILY_TEMPLATE, s.dailyTemplate)
+        putBoolean(CARRYOVER_ASKED, s.carryoverAsked)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
@@ -104,5 +112,7 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
         const val TRASH = "trashRetention"
         const val CAPTURE_TARGET = "captureTarget"
         const val CAPTURE_TAG = "captureTag"
+        const val DAILY_TEMPLATE = "dailyTemplate"
+        const val CARRYOVER_ASKED = "carryoverAsked"
     }
 }

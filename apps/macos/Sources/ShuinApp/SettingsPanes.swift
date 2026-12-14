@@ -221,6 +221,27 @@ struct CaptureSettingsSection: View {
         SettingsFooter(
             "Daily note adds to today's note tagged #daily. Shortcuts and scripts can capture with "
                 + "shuin://capture?text=…, and any app's Services menu has Capture to Shuin.")
+        DailyTemplateSection()
+    }
+}
+
+struct DailyTemplateSection: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        SettingsSection("Daily Note Template") {
+            TextEditor(text: Binding(get: { model.dailyTemplate }, set: { model.dailyTemplate = $0 }))
+                .font(.system(size: 12.5, design: .monospaced))
+                .scrollContentBackground(.hidden)
+                .padding(8)
+                .frame(height: 120)
+                .background(Color.fieldFill, in: RoundedRectangle(cornerRadius: Radius.field))
+                .padding(.vertical, 10)
+                .accessibilityLabel("Daily note template")
+        }
+        SettingsFooter(
+            "Starts each day's note, below its date title. {{carryover}} is where open todos from earlier days "
+                + "go (at the top without it); {{weekday}} and {{date}} are filled in. #daily is added for you.")
     }
 }
 

@@ -84,7 +84,8 @@ class CaptureViewModelTest {
     @Test
     fun aFailedSaveKeepsTheText() = runTest(dispatcher) {
         val failing = object : app.shuin.android.data.NotesRepository by repository {
-            override suspend fun capture(text: String, destination: CaptureDestination) = error("disk full")
+            override suspend fun capture(text: String, destination: CaptureDestination, dailyTemplate: String) =
+                error("disk full")
         }
         val vm = CaptureViewModel(failing, MemorySettings(Settings()), "keep me")
         var called = false

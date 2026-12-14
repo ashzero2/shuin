@@ -4,9 +4,11 @@ import app.shuin.android.data.sync.LibraryEvents
 import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
+import app.shuin.core.JournalDay
 import app.shuin.core.NoteRow
 import app.shuin.core.ShuinCore
 import app.shuin.core.ShuinStore
+import app.shuin.core.TodayResult
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.channels.BufferOverflow
@@ -56,11 +58,21 @@ class StoreNotesRepository(
 
     override suspend fun newNote(tag: String?): NoteRow = write { create(ShuinCore.newNoteBody(tag.orEmpty())) }
 
-    override suspend fun capture(text: String, destination: CaptureDestination): NoteRow? {
-        val note = read { capture(text, destination) }
+    override suspend fun capture(text: String, destination: CaptureDestination, dailyTemplate: String): NoteRow? {
+        val note = read { capture(text, destination, dailyTemplate) }
         if (note != null) edited()
         return note
     }
+
+    override suspend fun openToday(template: String, create: Boolean): TodayResult {
+        val result = read { openToday(template, create) }
+        if (result.created || result.moved > 0) edited()
+        return result
+    }
+
+    override suspend fun pendingCarryover(): Int = read { pendingCarryover() }
+
+    override suspend fun journal(): List<JournalDay> = read { journal() }
 
     // Read through the store so the Swift library is loaded off the main thread first.
     override suspend fun normalizedTag(name: String): String? = read { ShuinCore.normalizedTag(name) }.ifEmpty { null }

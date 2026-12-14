@@ -11,7 +11,7 @@ enum class RunKind {
 
 class Run(val kind: RunKind, val start: Int, val end: Int)
 
-enum class ListKind { BULLET, TASK, ORDERED }
+enum class ListKind { BULLET, TASK, ORDERED, MIGRATED }
 
 enum class CodePosition { FIRST, MIDDLE, LAST }
 

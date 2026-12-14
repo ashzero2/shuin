@@ -18,6 +18,8 @@ public struct LineSyntax: Equatable, Sendable {
         case bullet
         case ordered
         case task(checked: Bool)
+        /// `[>]`: moved to a later day (`spec/RULES.md` section 11); drawn but never toggled.
+        case migrated
     }
 
     public enum TablePipe: Equatable, Sendable {
@@ -37,7 +39,7 @@ public struct LineSyntax: Equatable, Sendable {
         public var markerRange: Range<Int>
         /// Whitespace between the marker and the box or text.
         public var afterMarker: Range<Int>
-        /// `[ ]` or `[x]` plus its trailing whitespace.
+        /// `[ ]`, `[x]` or `[>]` plus its trailing whitespace.
         public var box: Range<Int>?
         public var contentStart: Int
 

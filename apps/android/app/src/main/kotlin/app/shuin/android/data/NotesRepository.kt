@@ -3,11 +3,13 @@ package app.shuin.android.data
 import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
+import app.shuin.core.JournalDay
 import app.shuin.core.NoteFilter
 import app.shuin.core.NoteRow
 import app.shuin.core.NoteSort
 import app.shuin.core.SidebarCounts
 import app.shuin.core.TagNode
+import app.shuin.core.TodayResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -34,8 +36,17 @@ interface NotesRepository {
     /** A new note as it starts inside [tag] (none when null), RULES.md section 10. */
     suspend fun newNote(tag: String?): NoteRow
 
-    /** Saves captured text (RULES.md section 10); null when it was blank. */
-    suspend fun capture(text: String, destination: CaptureDestination): NoteRow?
+    /** Saves captured text (RULES.md section 10); null when it was blank. A new daily note uses [dailyTemplate]. */
+    suspend fun capture(text: String, destination: CaptureDestination, dailyTemplate: String = ""): NoteRow?
+
+    /** Carries open tasks into today (RULES.md section 11); makes today's note from [template] if [create]. */
+    suspend fun openToday(template: String, create: Boolean = true): TodayResult
+
+    /** How many items carryover would move into today; writes nothing. */
+    suspend fun pendingCarryover(): Int
+
+    /** Daily notes, newest day first, with their task counts. */
+    suspend fun journal(): List<JournalDay>
 
     /** The normalised tag path, or null when [name] cannot be a tag. */
     suspend fun normalizedTag(name: String): String?

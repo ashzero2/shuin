@@ -43,6 +43,8 @@ Shuin: self-hostable, tag-first markdown notes. Bear-class macOS app, native And
 - Capture (ADR-010): new notes start with the open tag and are discarded if left untouched; capture
   destinations (note, inbox, daily) are `spec/RULES.md` section 10 via `NoteStore.capture`. The Mac adds
   a Capture settings tab, global shortcut panel, menu bar item, Services and `shuin://capture`.
+- Daily notes (ADR-011): Today is the journal of `YYYY-MM-DD` + `#daily` notes; open tasks migrate into today
+  as `spec/RULES.md` section 11 (`[>]` marks the old line) via `NoteStore.openToday`, asked once before first run.
 - Server (`server/`): `cmd/shuind` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`. `deploy/` is the self-host kit: `get.sh` bootstraps, `shuin`
   manages (install, update, backup via `shuind backup`, restore); Caddy terminates TLS.

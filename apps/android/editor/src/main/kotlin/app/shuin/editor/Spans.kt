@@ -1,6 +1,7 @@
 package app.shuin.editor
 
 import android.graphics.Canvas
+import android.graphics.DashPathEffect
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
@@ -120,7 +121,8 @@ internal data class IndentSpan(val first: Int, val rest: Int) : LeadingMarginSpa
     ) {}
 }
 
-// Bullet shapes cycle with depth like the Mac (dot, ring, diamond); kinds 3/4 are open/checked boxes.
+// Bullet shapes cycle with depth like the Mac (dot, ring, diamond); kinds 3/4 are open/checked boxes,
+// 5 a migrated task (`[>]`): a dashed box with an arrow, never toggled.
 internal data class ListGlyphSpan(
     val margin: Int, val glyphLeft: Float, val kind: Int, val size: Float, val color: Int, val accent: Int, val tick: Int,
 ) : LeadingMarginSpan, UpdateLayout, ShuinSpan {
@@ -151,6 +153,25 @@ internal data class ListGlyphSpan(
                 path.moveTo(left + size, cy - r); path.lineTo(left + size + r, cy)
                 path.lineTo(left + size, cy + r); path.lineTo(left + size - r, cy); path.close()
                 c.drawPath(path, p)
+            }
+            5 -> {
+                val box = RectF(left, cy - size / 2, left + size, cy + size / 2)
+                val radius = size * 0.25f
+                val oldEffect = p.pathEffect
+                p.color = color
+                p.style = Paint.Style.STROKE
+                p.strokeWidth = size * 0.08f
+                p.pathEffect = DashPathEffect(floatArrayOf(size * 0.14f, size * 0.11f), 0f)
+                c.drawRoundRect(box, radius, radius, p)
+                p.pathEffect = oldEffect
+                p.strokeWidth = size * 0.1f
+                p.strokeCap = Paint.Cap.ROUND
+                val path = Path()
+                path.moveTo(box.left + size * 0.40f, cy - size * 0.22f)
+                path.lineTo(box.left + size * 0.64f, cy)
+                path.lineTo(box.left + size * 0.40f, cy + size * 0.22f)
+                c.drawPath(path, p)
+                p.strokeCap = Paint.Cap.BUTT
             }
             else -> {
                 val box = RectF(left, cy - size / 2, left + size, cy + size / 2)

@@ -6,7 +6,7 @@ public enum MarkdownSyntax {
 
     private static let heading = re(#"^(#{1,6})[ \t]+"#)
     // A box needs whitespace or end of line after it (spec/RULES.md §4): "- [ ]task" is not a task.
-    private static let listPrefix = re(#"^([ \t]*)([-*+]|[0-9]+\.)[ \t]+(\[[ xX]\](?:[ \t]+|$))?"#)
+    private static let listPrefix = re(#"^([ \t]*)([-*+]|[0-9]+\.)[ \t]+(\[[ xX>]\](?:[ \t]+|$))?"#)
     private static let quotePrefix = re(#"^[ \t]*((?:>[ \t]?)+)"#)
     private static let rule = re(#"^[ \t]{0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$"#)
     private static let strike = re(#"(~~)(?=\S)(.+?)(?<=\S)\1"#)
@@ -56,7 +56,7 @@ public enum MarkdownSyntax {
             let kind: LineSyntax.ListMarker
             if hasBox {
                 let state = (line as NSString).substring(with: NSRange(location: box.location + 1, length: 1))
-                kind = .task(checked: state.lowercased() == "x")
+                kind = state == ">" ? .migrated : .task(checked: state.lowercased() == "x")
             } else {
                 kind = (line as NSString).substring(with: marker).hasSuffix(".") ? .ordered : .bullet
             }

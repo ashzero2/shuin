@@ -12,7 +12,7 @@ extension AppModel {
 
     @discardableResult
     func capture(_ text: String, to destination: CaptureDestination) -> Note? {
-        guard let note = try? store.capture(text, to: destination) else { return nil }
+        guard let note = try? store.capture(text, to: destination, dailyTemplate: dailyTemplate) else { return nil }
         sync.noteChanged()
         return note
     }

@@ -67,7 +67,7 @@ The preview is the note text *after* the title line, flattened for list rows.
 2. Skip blank lines, and lines inside fenced code blocks (fence markers included).
 3. For each remaining line, trim leading whitespace, then strip in this order: heading marker
    (`#{1,6} `), blockquote marker (`> `), list marker (`- `, `* `, `+ `, `1. `), checkbox marker
-   (`[ ] `, `[x] `, `[X] `), and finally tags (using the scanning rules in section 1). A list or
+   (`[ ] `, `[x] `, `[X] `, `[>] `), and finally tags (using the scanning rules in section 1). A list or
    checkbox marker that ends the (trimmed) line counts too, so an empty item (`-`, `- [ ]`)
    contributes nothing.
 4. Remove inline emphasis markers (`**`, `__`, `*`, `_`, `~~`, `==`) and backticks; replace
@@ -81,7 +81,7 @@ The preview is the note text *after* the title line, flattened for list rows.
 Drives the **Todo** smart view. A note has an open todo if any line outside fenced code blocks
 (same fence rules as section 1) matches, after leading whitespace: a list marker (`-`, `*`, `+`, or
 digits followed by `.`), at least one space or tab, then `[ ]`, then end-of-line or whitespace.
-Checked boxes (`[x]`, `[X]`) never count.
+Checked boxes (`[x]`, `[X]`) never count, and neither do migrated ones (`[>]`, section 11).
 
 ## 5. Three-way merge
 
@@ -242,6 +242,45 @@ trailing whitespace go. Nothing left means nothing is saved. Capture has three d
   recently edited note outside Trash whose title (section 2) is the day and whose tags include
   `daily` (case-insensitive, not a subtag). If there is none, it is created as `# YYYY-MM-DD\n#daily`.
   The text is appended after the body's trailing whitespace is removed, separated by one blank line.
+  When the daily note has to be created, it is made by section 11 (template and carryover included).
+
+## 11. Daily notes and carryover
+
+`spec/fixtures/daily.json` pins this section; days are `YYYY-MM-DD` and compare as strings.
+
+**Daily note.** A note outside Trash whose title (section 2) is a valid calendar date `YYYY-MM-DD`
+and whose tags include `daily` (as in section 10). That date is the note's day. If several notes
+share a day, the most recently edited one is the day's daily note.
+
+**Task states.** A task line is a list item (section 4's marker rule) whose box is `[ ]` (open),
+`[x]`/`[X]` (done) or `[>]` (migrated), followed by whitespace or end of line. Lines in fenced code
+blocks are never task lines. A day's **counts** are its daily note's done, open and migrated task
+lines. A migrated task records that it moved to a later day; it is history and is not toggled.
+
+**Carryover.** Runs for today against every daily note whose day is before today, oldest day first,
+lines in document order:
+
+1. An **item** is an open task line plus the lines after it that are not blank and are indented
+   further (columns, a tab counts 4). Items do not overlap: scanning resumes after an item.
+2. In the earlier note, every open box in the item becomes `[>]`; nothing else changes.
+3. The item is copied with its own indentation removed from each of its lines (as far as each line
+   has it). Its first line is its **key**.
+4. An item is skipped if its key equals an earlier item's key or, after leading whitespace, an open
+   task line already in today's note. So running carryover again changes nothing.
+
+The copied items are joined with `\n` and placed in today's note:
+
+- **Today's note exists:** at the end of the run of non-blank, non-heading lines right after the
+  first line equal to `## Carried over` (outside fences), or, without one, after the title line as
+  `## Carried over`, the items, and a blank line unless the next line is already blank.
+- **No note yet:** it is created from the **template** (a per-device setting, empty by default).
+  `\r\n` becomes `\n`; `{{date}}` becomes the day and `{{weekday}}` its English weekday name. A line
+  whose trimmed text is `{{carryover}}` becomes `## Carried over` and the items, or is removed when
+  there are none; without such a line the section and a blank line go before the template. Trailing
+  whitespace is dropped. The body is `# YYYY-MM-DD`, then `\n` and that text if any, then, unless
+  its tags already include `daily`, `\n#daily` (empty text) or `\n\n#daily`.
+
+With an empty template and nothing to carry, the new note is `# YYYY-MM-DD\n#daily` as in section 10.
 
 ## Open questions
 

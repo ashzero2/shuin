@@ -49,8 +49,33 @@
     <string name="empty_untagged_detail">Notes without a #tag show up here.</string>
     <string name="empty_todo_title">No open todos</string>
     <string name="empty_todo_detail">Notes with an unchecked box show up here. Start a line with - [ ] to add one.</string>
-    <string name="empty_today_title">Nothing from today</string>
-    <string name="empty_today_detail">Notes you write or edit today show up here.</string>
+    <string name="empty_today_title">No daily notes</string>
+    <string name="empty_today_detail">Tap today in the calendar or the new note button to start one. Open todos from earlier days come with it.</string>
+
+    <string name="journal_previous_month">Previous month</string>
+    <string name="journal_next_month">Next month</string>
+    <string name="journal_yesterday">Yesterday</string>
+    <string name="journal_no_tasks">No tasks</string>
+    <string name="journal_separator">" · "</string>
+    <plurals name="journal_done">
+        <item quantity="one">%1$d done</item>
+        <item quantity="other">%1$d done</item>
+    </plurals>
+    <plurals name="journal_open">
+        <item quantity="one">%1$d open</item>
+        <item quantity="other">%1$d open</item>
+    </plurals>
+    <plurals name="journal_slipped">
+        <item quantity="one">%1$d slipped</item>
+        <item quantity="other">%1$d slipped</item>
+    </plurals>
+    <string name="carryover_title">Bring open todos into today?</string>
+    <plurals name="carryover_detail">
+        <item quantity="one">%1$d open todo from earlier days will move to today\'s note. The old line is marked [&gt;].</item>
+        <item quantity="other">%1$d open todos from earlier days will move to today\'s note. The old lines are marked [&gt;].</item>
+    </plurals>
+    <string name="carryover_bring_in">Bring them in</string>
+    <string name="carryover_not_now">Not now</string>
     <string name="empty_pinned_title">No pinned notes</string>
     <string name="empty_pinned_detail">Swipe a note to the right to pin it to the top.</string>
     <string name="empty_search_title">No results</string>
@@ -207,6 +232,11 @@
     <string name="capture_target_new_note">New note</string>
     <string name="capture_target_inbox">Inbox</string>
     <string name="capture_target_daily">Today\'s daily note</string>
+    <string name="settings_daily_section">Daily notes</string>
+    <string name="settings_daily_template">Template</string>
+    <string name="settings_daily_template_none">None</string>
+    <string name="settings_daily_template_example" translatable="false">## Plan\n\n{{carryover}}\n\n## Log</string>
+    <string name="settings_daily_template_detail">Starts each new daily note. {{date}} and {{weekday}} fill in; {{carryover}} marks where open todos from earlier days go.</string>
     <string name="action_save">Save</string>
 
     <string name="capture_title">Quick capture</string>

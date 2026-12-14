@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shuin.android.data.sync.SyncNotice
 import app.shuin.android.R
@@ -88,6 +89,7 @@ import app.shuin.android.ui.theme.Space
 import app.shuin.core.NoteRow
 import app.shuin.core.NoteSort
 import java.time.format.DateTimeFormatter
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 
@@ -99,7 +101,14 @@ fun NotesRoute(
     onOpenSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val journal by viewModel.journal.collectAsStateWithLifecycle()
     val drawer = rememberDrawerState(DrawerValue.Closed)
+
+    // Launch and every return to the app, which is also how a new day is noticed.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.carryOverIfNeeded()
+        onPauseOrDispose {}
+    }
     val snackbars = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<Confirm?>(null) }
@@ -160,6 +169,10 @@ fun NotesRoute(
     ) {
         NotesScreen(
             state = state,
+            journal = journal,
+            onOpenDay = { day -> viewModel.openDay(day) { onOpenNote(it, false) } },
+            onShiftMonth = viewModel::shiftMonth,
+            onThisMonth = viewModel::showThisMonth,
             snackbars = snackbars,
             onOpenSidebar = { scope.launch { drawer.open() } },
             onOpenSearch = viewModel::openSearch,
@@ -200,6 +213,24 @@ fun NotesRoute(
             onDismiss = { confirm = null },
         )
     }
+
+    journal.carryoverPrompt?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { viewModel.answerCarryover(bringIn = false) {} },
+            title = { Text(stringResource(R.string.carryover_title)) },
+            text = { Text(pluralStringResource(R.plurals.carryover_detail, pending, pending)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.answerCarryover(bringIn = true) { onOpenNote(it, false) } }) {
+                    Text(stringResource(R.string.carryover_bring_in))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.answerCarryover(bringIn = false) {} }) {
+                    Text(stringResource(R.string.carryover_not_now))
+                }
+            },
+        )
+    }
 }
 
 private sealed interface Confirm {
@@ -211,6 +242,10 @@ private sealed interface Confirm {
 @Composable
 fun NotesScreen(
     state: NotesUiState,
+    journal: JournalUiState,
+    onOpenDay: (LocalDate) -> Unit,
+    onShiftMonth: (Long) -> Unit,
+    onThisMonth: () -> Unit,
     snackbars: SnackbarHostState,
     onOpenSidebar: () -> Unit,
     onOpenSearch: () -> Unit,
@@ -254,8 +289,11 @@ fun NotesScreen(
         snackbarHost = { SnackbarHost(snackbars, Modifier.imePadding()) },
     ) { padding ->
         val notes = state.notes
+        val days = journal.days
         val content: @Composable () -> Unit = {
             when {
+                state.selection == SidebarItem.Today && state.search.isBlank() ->
+                    if (days != null) Journal(journal, days, onOpenDay, onShiftMonth, onThisMonth)
                 notes == null -> Unit
                 // Scrollable so a pull on an empty list still refreshes.
                 notes.isEmpty() -> BoxWithConstraints(Modifier.fillMaxSize()) {

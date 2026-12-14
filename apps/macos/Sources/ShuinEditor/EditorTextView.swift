@@ -4,7 +4,7 @@ public final class EditorTextView: NSTextView {
     weak var controller: EditorController?
 
     private static let listRegex = try! NSRegularExpression(
-        pattern: #"^([ \t]*)([-*+]|([0-9]+)\.)([ \t]+)(\[[ xX]\](?:[ \t]+|$))?"#)
+        pattern: #"^([ \t]*)([-*+]|([0-9]+)\.)([ \t]+)(\[[ xX>]\](?:[ \t]+|$))?"#)
     private static let checkboxRegex = try! NSRegularExpression(
         pattern: #"^[ \t]*(?:[-*+]|[0-9]+\.)[ \t]+(\[[ xX]\])(?=[ \t]|$)"#)
     private static let quoteRegex = try! NSRegularExpression(pattern: #"^[ \t]*(?:>[ \t]?)+"#)

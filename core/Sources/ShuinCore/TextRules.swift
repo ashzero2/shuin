@@ -48,7 +48,7 @@ public enum TextRules {
             text = text.replacingOccurrences(of: #"^> ?"#, with: "", options: .regularExpression)
             // A marker that ends the line counts too, so an empty item ("-", "- [ ]") adds nothing.
             text = text.replacingOccurrences(of: #"^(?:[-*+]|[0-9]+\.)(?: |$)"#, with: "", options: .regularExpression)
-            text = text.replacingOccurrences(of: #"^\[[ xX]\](?: |$)"#, with: "", options: .regularExpression)
+            text = text.replacingOccurrences(of: #"^\[[ xX>]\](?: |$)"#, with: "", options: .regularExpression)
 
             var scalars = Array(text.unicodeScalars)
             for match in scanTags(inLine: scalars).reversed() {

@@ -46,10 +46,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if let width = main.windowButtonsWidth() { model.trafficLightsWidth = width }
         NSApp.activate(ignoringOtherApps: true)
         AppRuntime.didShowWindow(main.window!)
+        model.watchDays()
     }
 
     // Launch and every return to the app: cheap, and Trash past its retention empties promptly.
-    func applicationDidBecomeActive(_ notification: Notification) { AppRuntime.model.purgeOldTrash() }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        AppRuntime.model.purgeOldTrash()
+        AppRuntime.model.carryOverIfNeeded()
+    }
 
     // Handled here: returning true lets SwiftUI reopen its only scene, Settings, on a Dock click.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

@@ -17,6 +17,14 @@ SHAPES = {
     "retag.json": {"name": str, "input": str, "tag": str, "output": str},  # to: str | null
     "tagicon.json": {"name": str, "path": str},  # icon: str | null
     "capture.json": {"name": str, "kind": str, "input": str},  # output: str | null; per kind below
+    "daily.json": {"name": str, "kind": str},  # per kind below
+}
+
+DAILY_KEYS = {
+    "carryover": {"earlier": list, "day": str, "template": str, "output": dict},  # today: str | null
+    "counts": {"input": str, "counts": list},
+    "day": {"input": str},  # day: str | null
+    "weekday": {"day": str, "weekday": str},
 }
 
 CAPTURE_KEYS = {"new": ("tag",), "note": ("tag",), "daily": ("day",), "append": ("text",), "match": ("day",)}
@@ -78,6 +86,26 @@ def main() -> int:
                         errors.append(f"{where}: '{key}' must be a string or null")
                 if "output" not in case or not (case["output"] is None or isinstance(case["output"], str)):
                     errors.append(f"{where}: 'output' must be a string or null")
+            if fname == "daily.json":
+                keys = DAILY_KEYS.get(case.get("kind"))
+                if keys is None:
+                    errors.append(f"{where}: unknown kind {case.get('kind')!r}")
+                for key, typ in (keys or {}).items():
+                    if not isinstance(case.get(key), typ):
+                        errors.append(f"{where}: '{key}' must be {typ.__name__}")
+                kind = case.get("kind")
+                if kind == "carryover":
+                    if "today" not in case or not (case["today"] is None or isinstance(case["today"], str)):
+                        errors.append(f"{where}: 'today' must be a string or null")
+                    out = case.get("output") or {}
+                    if not (isinstance(out.get("earlier"), list) and isinstance(out.get("today"), str)
+                            and isinstance(out.get("moved"), int)):
+                        errors.append(f"{where}: 'output' needs earlier (list), today (str), moved (int)")
+                if kind == "counts" and not (len(case.get("counts", [])) == 3
+                                             and all(isinstance(n, int) for n in case["counts"])):
+                    errors.append(f"{where}: 'counts' must be three integers")
+                if kind == "day" and not ("day" in case and (case["day"] is None or isinstance(case["day"], str))):
+                    errors.append(f"{where}: 'day' must be a string or null")
             if fname == "export.json":
                 for key in ("titles", "files"):
                     if not all(isinstance(t, str) for t in case.get(key, [])):

@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -68,7 +69,7 @@ import app.shuin.android.ui.theme.Space
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Choice { THEME, FONT, SPACING, TRASH, CAPTURE, CAPTURE_TAG }
+private enum class Choice { THEME, FONT, SPACING, TRASH, CAPTURE, CAPTURE_TAG, DAILY_TEMPLATE }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -129,6 +130,14 @@ fun SettingsRoute(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenAccou
                     ) { choice = Choice.CAPTURE_TAG }
                 }
 
+                Section(R.string.settings_daily_section)
+                ValueRow(
+                    R.string.settings_daily_template,
+                    s.dailyTemplate.lineSequence().firstOrNull { it.isNotBlank() }?.trim()
+                        ?: stringResource(R.string.settings_daily_template_none),
+                    detail = stringResource(R.string.settings_daily_template_detail),
+                ) { choice = Choice.DAILY_TEMPLATE }
+
                 Section(R.string.account_title)
                 val account = state.sync.account
                 ValueRow(
@@ -184,6 +193,9 @@ fun SettingsRoute(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenAccou
         Choice.CAPTURE_TAG -> TagDialog(state.settings.captureTag, onDismiss = { choice = null }) { name, rejected ->
             viewModel.setCaptureTag(name) { ok -> if (ok) choice = null else rejected() }
         }
+        Choice.DAILY_TEMPLATE -> TemplateDialog(state.settings.dailyTemplate, onDismiss = { choice = null }) {
+            viewModel.setDailyTemplate(it); choice = null
+        }
         null -> {}
     }
 }
@@ -215,6 +227,30 @@ private fun TagDialog(current: String, onDismiss: () -> Unit, onSave: (String, r
         confirmButton = {
             TextButton(onClick = { onSave(text) { invalid = true } }) { Text(stringResource(R.string.action_save)) }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun TemplateDialog(current: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+    val colors = ShuinTheme.colors
+    var text by remember { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.editor,
+        title = { Text(stringResource(R.string.settings_daily_template)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it },
+                minLines = 6,
+                textStyle = ShuinTheme.type.notePreview.copy(fontFamily = FontFamily.Monospace),
+                placeholder = { Text(stringResource(R.string.settings_daily_template_example)) },
+                supportingText = { Text(stringResource(R.string.settings_daily_template_detail)) },
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = colors.accent, cursorColor = colors.accent),
+            )
+        },
+        confirmButton = { TextButton(onClick = { onSave(text) }) { Text(stringResource(R.string.action_save)) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

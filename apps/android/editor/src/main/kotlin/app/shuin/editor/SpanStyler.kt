@@ -39,6 +39,11 @@ internal class SpanStyler(private val t: EditorTheme) {
                             t.checkboxSize, t.dim, t.marker, t.background,
                         )
                     )
+                    ListKind.MIGRATED -> para(
+                        ListGlyphSpan(
+                            (x + t.listOffset).toInt(), x + 1f, 5, t.checkboxSize, t.dim, t.marker, t.background,
+                        )
+                    )
                     ListKind.ORDERED -> para(IndentSpan(x.toInt(), (x + t.listOffset).toInt()))
                 }
                 para(SpacingSpan(0, t.paragraphGap))

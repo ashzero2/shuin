@@ -112,6 +112,14 @@ public enum MarkdownStyler {
                     let rest = NSRange(location: item.contentStart, length: lineLen - item.contentStart)
                     out.addAttribute(.foregroundColor, value: Theme.secondary, range: rest)
                 }
+            case .migrated:
+                guard let box = item.box else { break }
+                hide(NSRange(location: marker.location, length: marker.length + afterMarker.length))
+                let boxChars = NSRange(location: box.lowerBound, length: 3)
+                out.addAttributes([.foregroundColor: NSColor.clear, .shuinMigratedBox: true], range: boxChars)
+                padListPrefix(from: box.lowerBound, to: box.upperBound, kernAt: box.lowerBound + 2)
+                let rest = NSRange(location: item.contentStart, length: lineLen - item.contentStart)
+                out.addAttribute(.foregroundColor, value: Theme.secondary, range: rest)
             case .bullet:
                 out.addAttributes([.foregroundColor: NSColor.clear, .shuinBullet: item.level % 3], range: marker)
                 padListPrefix(from: marker.location, to: afterMarker.upperBound, kernAt: marker.upperBound - 1)

@@ -14,10 +14,11 @@ private func makeModel() -> AppModel {
     do {
         if CommandLine.arguments.contains("--demo") {
             let store = try NoteStore.inMemory()
-            try store.insert(DemoData.notes())
+            try store.insert(DemoData.notes() + DemoData.dailyNotes())
             // Demo mode never touches the Keychain, and its tag icon choices start empty each run.
             let defaults = UserDefaults(suiteName: "app.shuin.demo") ?? .standard
             defaults.removePersistentDomain(forName: "app.shuin.demo")
+            defaults.set(true, forKey: AppModel.carryoverAskedKey)
             if !CommandLine.arguments.contains("--welcome") { defaults.set(true, forKey: AppModel.welcomeShownKey) }
             return AppModel(store: store, credentials: MemoryCredentialStore(), defaults: defaults)
         }
@@ -126,6 +127,12 @@ struct ShuinApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Note") { model.newNote() }
                     .keyboardShortcut("n")
+                Button("Today") { model.openToday() }
+                    .keyboardShortcut("t")
+                Button("Previous Day") { model.openAdjacentDay(-1) }
+                    .keyboardShortcut("[", modifiers: [.command, .control])
+                Button("Next Day") { model.openAdjacentDay(1) }
+                    .keyboardShortcut("]", modifiers: [.command, .control])
                 Button("Quick Capture…") { AppRuntime.capture.show() }
             }
             CommandGroup(after: .textFormatting) {

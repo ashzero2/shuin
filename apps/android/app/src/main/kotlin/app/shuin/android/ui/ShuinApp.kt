@@ -49,7 +49,7 @@ fun ShuinApp(container: AppContainer, newNoteRequests: Flow<Unit>) {
         entryProvider = entryProvider {
             entry<NotesDestination> {
                 NotesRoute(
-                    viewModel = viewModel { NotesViewModel(container.notes, container.sync) },
+                    viewModel = viewModel { NotesViewModel(container.notes, container.sync, container.settings) },
                     onOpenNote = { id, isNew -> backStack.add(EditorDestination(id, isNew)) },
                     onOpenAccount = { backStack.add(AccountDestination) },
                     onOpenSettings = { backStack.add(SettingsDestination) },

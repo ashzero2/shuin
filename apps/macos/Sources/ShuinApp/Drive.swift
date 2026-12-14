@@ -31,6 +31,7 @@ enum Drive {
         if scenario == "all" || scenario == "themes" { await themes(model) }
         if scenario == "all" || scenario == "welcome" { await welcome(model) }
         if scenario == "all" || scenario == "capture" { await capture(model) }
+        if scenario == "all" || scenario == "daily" { await daily(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)

@@ -71,9 +71,9 @@
     },
     {
       "name": "list and checkbox markers",
-      "input": "T\n- [ ] one\n- [x] two\n1. three",
+      "input": "T\n- [ ] one\n- [x] two\n- [>] moved\n1. three",
       "title": "T",
-      "preview": "one two three"
+      "preview": "one two moved three"
     },
     {
       "name": "escaped punctuation stays literal",

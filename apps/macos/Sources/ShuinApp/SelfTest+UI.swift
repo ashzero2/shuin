@@ -100,25 +100,30 @@ extension SelfTest {
         await settle()
 
         var rows = model.sidebarRows
+        expect(rows.first?.id == "today" && rows.first?.depth == 0, "Today leads, at the top level")
+        expect(rows.first?.count == 3, "Today shows today's open tasks: \(String(describing: rows.first?.count))")
+        rows.removeFirst()
         expect(
             rows.first?.id == "notes" && rows.first?.hasChildren == true && rows.first?.isExpanded == true,
-            "Notes leads, expanded")
+            "Notes follows, expanded")
         expect(
-            Array(rows.dropFirst().prefix(4)).map(\.title) == ["Untagged", "Todo", "Today", "Pinned"],
+            Array(rows.dropFirst().prefix(3)).map(\.title) == ["Untagged", "Todo", "Pinned"],
             "smart views under Notes: \(rows.map(\.title).prefix(6))")
         expect(rows.contains { $0.id == "trash" && $0.depth == 0 }, "Trash is top level")
         expect(rows.filter(\.startsSection).count == 1, "exactly one row opens the Tags section")
         let firstTag = rows.first { $0.startsSection }
-        expect(firstTag?.symbol == "number" && firstTag?.depth == 0, "tags follow, at depth 0")
+        expect(
+            firstTag?.symbol == (model.tagIcons.icon(for: firstTag?.tagPath ?? "")?.symbol ?? "number")
+                && firstTag?.depth == 0, "tags follow, at depth 0")
 
         let before = rows.count
         model.toggleGroup(rows[0])
-        rows = model.sidebarRows
+        rows = Array(model.sidebarRows.dropFirst())
         expect(
-            rows.count == before - 4 && !rows[0].isExpanded,
-            "collapsing Notes hides the four smart views: \(before) -> \(rows.count)")
+            rows.count == before - 3 && !rows[0].isExpanded,
+            "collapsing Notes hides the three smart views: \(before) -> \(rows.count)")
         model.toggleGroup(rows[0])
-        expect(model.sidebarRows.count == before, "expanding restores them")
+        expect(model.sidebarRows.count == before + 1, "expanding restores them")
 
         model.collapseAllTags()
         let collapsedCount = model.sidebarRows.count
@@ -131,9 +136,10 @@ extension SelfTest {
             "collapse all leaves only top-level tags")
 
         // Counts are opt-in (Bear shows none).
-        expect(model.sidebarRows.allSatisfy { $0.count == nil }, "no counts by default")
+        // Today's open tasks are a badge, not a note count, so they show either way.
+        expect(model.sidebarRows.dropFirst().allSatisfy { $0.count == nil }, "no counts by default")
         model.showCounts = true
-        expect(model.sidebarRows.first?.count == model.counts.all, "counts appear when enabled")
+        expect(model.sidebarRows.dropFirst().first?.count == model.counts.all, "counts appear when enabled")
         model.showCounts = false
 
         model.selectSidebar(.all)
@@ -142,8 +148,9 @@ extension SelfTest {
         expect(model.sidebar == .untagged, "Down moves to the next row: \(String(describing: model.sidebar))")
         model.selectAdjacentSidebarRow(-1)
         model.selectAdjacentSidebarRow(-1)
+        model.selectAdjacentSidebarRow(-1)
         await settle()
-        expect(model.sidebar == .all, "Up clamps at the first row")
+        expect(model.sidebar == .today, "Up clamps at the first row, Today")
 
         model.selectSidebar(.all)
         await settle()

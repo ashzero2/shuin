@@ -13,6 +13,7 @@
     { "name": "done lowercase", "input": "- [x] done", "hasTodo": false },
     { "name": "done uppercase", "input": "- [X] done", "hasTodo": false },
     { "name": "one open among done", "input": "- [x] a\n- [ ] b", "hasTodo": true },
+    { "name": "migrated is not open", "input": "- [>] moved on", "hasTodo": false },
     { "name": "open on a later line of prose", "input": "Title\n\nsome text\n- [ ] buy milk", "hasTodo": true },
     { "name": "no list marker", "input": "[ ] not a list item", "hasTodo": false },
     { "name": "empty brackets", "input": "- [] x", "hasTodo": false },

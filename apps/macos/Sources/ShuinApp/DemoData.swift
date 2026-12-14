@@ -1,7 +1,54 @@
 import Foundation
+import ShuinCore
 import ShuinStore
 
 enum DemoData {
+    /// Three days of the journal, already carried over to today so launching changes nothing.
+    static func dailyNotes(now: Date = Date()) -> [Note] {
+        func day(_ n: Int) -> String { Capture.dayTitle(now.addingTimeInterval(-Double(n) * 86_400)) }
+        func note(_ hours: Double, _ body: String) -> Note {
+            let at = now.addingTimeInterval(-hours * 3600)
+            return Note(body: body, createdAt: at, updatedAt: at)
+        }
+        return [
+            note(
+                3,
+                """
+                # \(day(0))
+                ## Carried over
+                - [ ] Fix the flaky sync check
+                  - repro with two devices
+                - [ ] Book the dentist
+
+                ## Today
+                - [x] Review the sync pull request
+                - [ ] Draft the daily notes ADR
+
+                #daily
+                """),
+            note(
+                26,
+                """
+                # \(day(1))
+                - [>] Fix the flaky sync check
+                  - repro with two devices
+                - [x] Tag rename fixtures
+                - [>] Book the dentist
+
+                #daily
+                """),
+            note(
+                74,
+                """
+                # \(day(3))
+                - [x] Capture widget layout
+                - [x] Quick Settings tile
+
+                #daily
+                """),
+        ]
+    }
+
     static func notes(now: Date = Date()) -> [Note] {
         func ago(_ hours: Double) -> Date { now.addingTimeInterval(-hours * 3600) }
         func note(_ hours: Double, pinned: Bool = false, trashed: Bool = false, _ body: String) -> Note {

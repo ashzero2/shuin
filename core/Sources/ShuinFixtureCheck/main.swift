@@ -23,6 +23,12 @@ struct CaptureCase: Decodable {
     let name: String; let kind: String; let input: String; let tag: String?; let day: String?; let text: String?
     let output: String?
 }
+struct DailyCase: Decodable {
+    struct Output: Decodable { let earlier: [String]; let today: String; let moved: Int }
+    let name: String; let kind: String
+    let earlier: [String]?; let today: String?; let day: String?; let template: String?; let output: Output?
+    let input: String?; let counts: [Int]?; let weekday: String?
+}
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -104,6 +110,25 @@ do {
     calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
     let lateUTC = Date(timeIntervalSince1970: 1_796_330_000)  // 2026-12-03 20:33 UTC, the 4th in India
     check("capture", "the day is the local one", got: Capture.dayTitle(lateUTC, calendar: calendar), want: "2026-12-04")
+}
+for c in load("daily.json", as: DailyCase.self) {
+    switch c.kind {
+    case "carryover":
+        let got = Daily.carryover(
+            earlier: c.earlier ?? [], today: c.today, day: c.day ?? "", template: c.template ?? "")
+        check("daily", c.name + " (earlier)", got: got.earlier, want: c.output?.earlier ?? [])
+        check("daily", c.name + " (today)", got: got.today, want: c.output?.today ?? "")
+        check("daily", c.name + " (moved)", got: got.moved, want: c.output?.moved ?? -1)
+    case "counts":
+        let n = Daily.counts(in: c.input ?? "")
+        check("daily", c.name, got: [n.done, n.open, n.migrated], want: c.counts ?? [])
+    case "day":
+        check("daily", c.name, got: Daily.day(of: c.input ?? ""), want: c.day)
+    case "weekday":
+        check("daily", c.name, got: Daily.weekday(of: c.day ?? ""), want: c.weekday ?? "")
+    default:
+        check("daily", c.name, got: "unknown kind \(c.kind)", want: "")
+    }
 }
 for c in load("tagicon.json", as: TagIconCase.self) {
     check("tagicon", c.name, got: TagIcons.defaultIcon(forPath: c.path)?.id, want: c.icon)
@@ -259,6 +284,12 @@ do {
             LineSyntax.ListItem(
                 marker: .task(checked: true), level: 1, indent: 0..<2, markerRange: 2..<3, afterMarker: 3..<4,
                 box: 4..<8, contentStart: 8)))
+    check(
+        "syntax", "migrated task item", got: parse("- [>] later").block,
+        want: .listItem(
+            LineSyntax.ListItem(
+                marker: .migrated, level: 0, indent: 0..<0, markerRange: 0..<1, afterMarker: 1..<2,
+                box: 2..<6, contentStart: 6)))
     check(
         "syntax", "task text keeps its tag", got: task.inlines,
         want: [.tag(13..<15, closingHash: false, revealed: false)])

@@ -265,14 +265,10 @@ public final class NoteStore: Sendable {
         in filter: NoteFilter = .all,
         search: String? = nil,
         sort: NoteSort = .updatedDescending,
-        limit: Int? = nil,
-        now: Date = Date(),
-        calendar: Calendar = .current
+        limit: Int? = nil
     ) throws -> [Note] {
-        let startOfToday = calendar.startOfDay(for: now)
-        return try dbWriter.read { db in
-            try Self.fetchNotes(
-                db, filter: filter, search: search, sort: sort, limit: limit, startOfToday: startOfToday)
+        try dbWriter.read { db in
+            try Self.fetchNotes(db, filter: filter, search: search, sort: sort, limit: limit)
         }
     }
 
@@ -282,21 +278,18 @@ public final class NoteStore: Sendable {
         sort: NoteSort = .updatedDescending
     ) -> ValueObservation<ValueReducers.Fetch<[Note]>> {
         ValueObservation.tracking { db in
-            try Self.fetchNotes(
-                db, filter: filter, search: search, sort: sort, limit: nil,
-                startOfToday: Calendar.current.startOfDay(for: Date()))
+            try Self.fetchNotes(db, filter: filter, search: search, sort: sort, limit: nil)
         }
     }
 
+    /// `today` is open tasks in today's daily note.
     public func counts(now: Date = Date(), calendar: Calendar = .current) throws -> SidebarCounts {
-        let startOfToday = calendar.startOfDay(for: now)
-        return try dbWriter.read { db in try Self.fetchCounts(db, startOfToday: startOfToday) }
+        let day = Capture.dayTitle(now, calendar: calendar)
+        return try dbWriter.read { db in try Self.fetchCounts(db, day: day) }
     }
 
     public func observeCounts() -> ValueObservation<ValueReducers.Fetch<SidebarCounts>> {
-        ValueObservation.tracking { db in
-            try Self.fetchCounts(db, startOfToday: Calendar.current.startOfDay(for: Date()))
-        }
+        ValueObservation.tracking { db in try Self.fetchCounts(db, day: Capture.dayTitle(Date())) }
     }
 
     public func tagTree() throws -> [TagNode] {
@@ -314,7 +307,7 @@ public final class NoteStore: Sendable {
         var arguments: StatementArguments
     }
 
-    private static func clause(for filter: NoteFilter, startOfToday: Date) -> Clause {
+    private static func clause(for filter: NoteFilter) -> Clause {
         let visible = "note.deleted = 0 AND note.trashed = 0 AND note.archived = 0"
         switch filter {
         case .all:
@@ -325,7 +318,11 @@ public final class NoteStore: Sendable {
         case .todo:
             return Clause(sql: visible + " AND note.has_open_todo = 1", arguments: [])
         case .today:
-            return Clause(sql: visible + " AND note.updated_at >= ?", arguments: [startOfToday])
+            // The journal: daily notes (section 11), archived ones too, since a day's record is history.
+            return Clause(
+                sql: "note.deleted = 0 AND note.trashed = 0 AND note.title GLOB ?"
+                    + " AND EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id AND t.key = ?)",
+                arguments: [dayGlob, Capture.dailyTag])
         case .pinned:
             return Clause(sql: visible + " AND note.pinned = 1", arguments: [])
         case .archive:
@@ -347,9 +344,9 @@ public final class NoteStore: Sendable {
     }
 
     private static func fetchNotes(
-        _ db: Database, filter: NoteFilter, search: String?, sort: NoteSort, limit: Int?, startOfToday: Date
+        _ db: Database, filter: NoteFilter, search: String?, sort: NoteSort, limit: Int?
     ) throws -> [Note] {
-        let clause = clause(for: filter, startOfToday: startOfToday)
+        let clause = clause(for: filter)
         var sql = "SELECT note.* FROM note"
         var arguments = clause.arguments
         var conditions = [clause.sql]
@@ -367,6 +364,7 @@ public final class NoteStore: Sendable {
             case .titleAscending: order = "note.title COLLATE NOCASE ASC, note.updated_at DESC"
             }
             order = filter == .trash ? "note.trashed_at DESC" : "note.pinned DESC, " + order
+            if filter == .today { order = "note.title DESC, note.updated_at DESC" }
         }
 
         sql += " WHERE " + conditions.joined(separator: " AND ") + " ORDER BY " + order
@@ -374,7 +372,7 @@ public final class NoteStore: Sendable {
         return try Note.fetchAll(db, sql: sql, arguments: arguments)
     }
 
-    private static func fetchCounts(_ db: Database, startOfToday: Date) throws -> SidebarCounts {
+    private static func fetchCounts(_ db: Database, day: String) throws -> SidebarCounts {
         let live = "NOT note.trashed AND NOT note.archived"
         let row = try Row.fetchOne(
             db,
@@ -383,15 +381,15 @@ public final class NoteStore: Sendable {
                   COALESCE(SUM(CASE WHEN \(live) THEN 1 ELSE 0 END), 0) AS c_all,
                   COALESCE(SUM(CASE WHEN \(live) AND NOT EXISTS (SELECT 1 FROM note_tag t WHERE t.note_id = note.id) THEN 1 ELSE 0 END), 0) AS c_untagged,
                   COALESCE(SUM(CASE WHEN \(live) AND note.has_open_todo THEN 1 ELSE 0 END), 0) AS c_todo,
-                  COALESCE(SUM(CASE WHEN \(live) AND note.updated_at >= ? THEN 1 ELSE 0 END), 0) AS c_today,
                   COALESCE(SUM(CASE WHEN \(live) AND note.pinned THEN 1 ELSE 0 END), 0) AS c_pinned,
                   COALESCE(SUM(CASE WHEN note.trashed THEN 1 ELSE 0 END), 0) AS c_trash
                 FROM note WHERE note.deleted = 0
-                """, arguments: [startOfToday])
+                """)
         guard let row else { return SidebarCounts() }
+        let today = try dailyNote(db, day: day).map { Daily.counts(in: $0.body).open } ?? 0
         return SidebarCounts(
             all: row["c_all"], untagged: row["c_untagged"], todo: row["c_todo"],
-            today: row["c_today"], pinned: row["c_pinned"], trash: row["c_trash"])
+            today: today, pinned: row["c_pinned"], trash: row["c_trash"])
     }
 
     // MARK: Tag tree

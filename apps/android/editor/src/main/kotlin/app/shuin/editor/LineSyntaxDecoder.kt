@@ -46,8 +46,13 @@ internal object LineSyntaxDecoder {
                     }
                     else -> add(RunKind.HIDE, 0, content)
                 }
-                if (kind == 3) add(RunKind.SECONDARY, content, len)
-                val listKind = when (kind) { 0 -> ListKind.BULLET; 1 -> ListKind.ORDERED; else -> ListKind.TASK }
+                if (kind >= 3) add(RunKind.SECONDARY, content, len)
+                val listKind = when (kind) {
+                    0 -> ListKind.BULLET
+                    1 -> ListKind.ORDERED
+                    4 -> ListKind.MIGRATED
+                    else -> ListKind.TASK
+                }
                 Block.ListItem(listKind, level, kind == 3, box0)
             }
             5 -> {

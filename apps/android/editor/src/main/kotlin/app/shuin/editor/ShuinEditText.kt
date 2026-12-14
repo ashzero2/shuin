@@ -394,7 +394,7 @@ class ShuinEditText @JvmOverloads constructor(context: Context, attrs: Attribute
     }
 
     private fun continuation(prefix: String): String {
-        val m = Regex("^([ \\t]*)([-*+]|([0-9]+)\\.)([ \\t]+)(\\[[ xX]\\][ \\t]*)?").find(prefix) ?: return ""
+        val m = Regex("^([ \\t]*)([-*+]|([0-9]+)\\.)([ \\t]+)(\\[[ xX>]\\][ \\t]*)?").find(prefix) ?: return ""
         val (indent, marker, number, gap, box) = m.destructured
         val nextMarker = if (number.isNotEmpty()) "${number.toInt() + 1}." else marker
         return indent + nextMarker + gap + (if (box.isNotEmpty()) "[ ] " else "")
@@ -570,7 +570,7 @@ class ShuinEditText @JvmOverloads constructor(context: Context, attrs: Attribute
         val start = layout.getLineStart(line)
         val lx = x - totalPaddingLeft + scrollX
         for (g in styles.getSpans(start, start, ListGlyphSpan::class.java)) {
-            if (g.kind < 3 || styles.getSpanStart(g) != start) continue
+            if (g.kind !in 3..4 || styles.getSpanStart(g) != start) continue
             if (lx < g.glyphLeft - t.dp(10f) || lx > g.margin) continue
             val prefix = styles.getSpans(start, start, PrefixSpan::class.java).firstOrNull() ?: continue
             val open = e.subSequence(start, styles.getSpanEnd(prefix)).indexOf('[')

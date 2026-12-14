@@ -39,7 +39,7 @@ enum SidebarItem: Hashable {
         case .all: "doc.text"
         case .untagged: "tag.slash"
         case .todo: "checkmark.square"
-        case .today: "calendar"
+        case .today: "sun.max"
         case .pinned: "pin"
         case .trash: "trash"
         case .tag: "number"
@@ -140,6 +140,7 @@ final class AppModel {
     private enum Keys {
         static let formatBar = "showsFormatBar"
     }
+    static let dailyTemplateKey = "dailyTemplate"
 
     /// Returns how many notes were written.
     func exportNotes(to destination: URL) throws -> Int {
@@ -177,6 +178,17 @@ final class AppModel {
         }
     }
     @ObservationIgnored var onCaptureSettingsChange: (() -> Void)?
+    /// Per device (ADR-011); section 11 placeholders.
+    var dailyTemplate: String {
+        didSet { defaults.set(dailyTemplate, forKey: Self.dailyTemplateKey) }
+    }
+    /// `YYYY-MM` of the month the journal calendar shows.
+    var journalMonth: String
+    /// Open tasks waiting in earlier days, asked about once before carryover first runs on its own.
+    var carryoverPrompt: Int?
+    /// "Not Now" on that prompt: asked again at the next launch, not on every activation.
+    @ObservationIgnored var carryoverDeferred = false
+    @ObservationIgnored var dayWatcher: Task<Void, Never>?
 
     var isSearching = false
     var showCounts = false
@@ -206,6 +218,8 @@ final class AppModel {
         colors = ShuinColors(AppTheme.surfaces)
         showingWelcome = !defaults.bool(forKey: Self.welcomeShownKey)
         captureSettings = CaptureSettings.saved(defaults)
+        dailyTemplate = defaults.string(forKey: Self.dailyTemplateKey) ?? ""
+        journalMonth = String(Capture.dayTitle(Date()).prefix(7))
         self.sync = SyncController(store: store, credentialStore: credentials)
         startSidebarObservers()
         restartListObservation()
@@ -227,7 +241,11 @@ final class AppModel {
 
     var sidebarRows: [SidebarRow] {
         func count(_ n: Int) -> Int? { showCounts ? n : nil }
-        var rows: [SidebarRow] = []
+        var rows: [SidebarRow] = [
+            SidebarRow(
+                id: "today", item: .today, title: "Today", symbol: SidebarItem.today.symbol, depth: 0,
+                hasChildren: false, isExpanded: false, count: counts.today > 0 ? counts.today : nil)
+        ]
 
         let notesOpen = isExpanded("notes", default: true)
         rows.append(
@@ -236,8 +254,7 @@ final class AppModel {
                 hasChildren: true, isExpanded: notesOpen, count: count(counts.all)))
         if notesOpen {
             for (item, n) in [
-                (SidebarItem.untagged, counts.untagged), (.todo, counts.todo), (.today, counts.today),
-                (.pinned, counts.pinned),
+                (SidebarItem.untagged, counts.untagged), (.todo, counts.todo), (.pinned, counts.pinned),
             ] {
                 rows.append(
                     SidebarRow(
@@ -334,8 +351,25 @@ final class AppModel {
 
     func selectSidebar(_ item: SidebarItem?) {
         guard item != sidebar else { return }
+        if item == .today { return openToday() }
         sidebar = item
         selectedNoteID = nil
+        restartListObservation()
+    }
+
+    /// Shows `item` with `id` selected once it is listed; the open note stays until then.
+    func show(_ item: SidebarItem, selecting id: String) {
+        sidebar = item
+        setSearch("")
+        pendingSelectionID = id
+        restartListObservation()
+    }
+
+    /// At midnight "today" moves: counts and the Today badge are re-read for the new day.
+    func restartObservers() {
+        for task in sideTasks { task.cancel() }
+        sideTasks = []
+        startSidebarObservers()
         restartListObservation()
     }
 

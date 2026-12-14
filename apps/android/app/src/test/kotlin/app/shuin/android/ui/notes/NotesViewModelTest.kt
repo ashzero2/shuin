@@ -1,13 +1,19 @@
 package app.shuin.android.ui.notes
 
 import app.shuin.android.data.FakeNotesRepository
+import app.shuin.android.data.settings.Settings
+import app.shuin.android.data.settings.SettingsStore
 import app.shuin.android.data.sync.FakeSyncController
 import app.shuin.android.data.sync.SyncNotice
+import app.shuin.core.JournalDay
 import app.shuin.core.NoteFilter
 import app.shuin.core.NoteSort
 import app.shuin.core.TagNode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -22,11 +28,18 @@ import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
 
+private class MemorySettings : SettingsStore {
+    private val mutable = MutableStateFlow(Settings())
+    override val settings: StateFlow<Settings> = mutable
+    override fun update(change: (Settings) -> Settings) = mutable.update(change)
+}
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class NotesViewModelTest {
     private val dispatcher = StandardTestDispatcher()
     private val repository = FakeNotesRepository()
     private val sync = FakeSyncController()
+    private val settings = MemorySettings()
 
     @Before
     fun setUp() = Dispatchers.setMain(dispatcher)
@@ -44,7 +57,7 @@ class NotesViewModelTest {
         repository.add("a")
         repository.add("b", pinned = true)
         repository.add("c", trashed = true)
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         assertEquals(setOf("a", "b"), vm.state.value.notes?.map { it.id }?.toSet())
 
@@ -56,7 +69,7 @@ class NotesViewModelTest {
 
     @Test
     fun theListUpdatesWhenTheLibraryChanges() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         assertEquals(emptyList<String>(), vm.state.value.notes?.map { it.id })
         repository.add("later")
@@ -66,7 +79,7 @@ class NotesViewModelTest {
 
     @Test
     fun searchIsDebouncedAndTrimmed() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         val before = repository.queries.size
         vm.openSearch()
@@ -84,7 +97,7 @@ class NotesViewModelTest {
 
     @Test
     fun sortReachesTheQuery() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         vm.setSort(NoteSort.TITLE)
         advanceUntilIdle()
@@ -93,7 +106,7 @@ class NotesViewModelTest {
 
     @Test
     fun aNewNoteInsideATagStartsTagged() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         var created: String? = null
         vm.select(SidebarItem.Tag("work/shuin", "shuin"))
@@ -110,7 +123,7 @@ class NotesViewModelTest {
 
     @Test
     fun aNewNoteOutsideATagStartsEmpty() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         var created: String? = null
         vm.newNote { created = it }
@@ -121,7 +134,7 @@ class NotesViewModelTest {
 
     @Test
     fun aNewNoteFromTrashShowsAllNotes() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         vm.select(SidebarItem.Trash)
         vm.newNote {}
@@ -135,7 +148,7 @@ class NotesViewModelTest {
             TagNode("work", "work", 2, listOf(TagNode("shuin", "work/shuin", 1, emptyList()))),
             TagNode("home", "home", 1, emptyList()),
         )
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         assertEquals(listOf("work", "home"), vm.state.value.tags.map { it.path })
 
@@ -153,7 +166,7 @@ class NotesViewModelTest {
     @Test
     fun trashAndRestore() = runTest(dispatcher) {
         repository.add("a")
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         vm.trash("a")
         advanceUntilIdle()
@@ -169,7 +182,7 @@ class NotesViewModelTest {
         val first = SyncNotice.ConflictedCopies(1, 2)
         val second = SyncNotice.Refused(2, 1, "note too large")
         sync.mutableNotices.value = listOf(first, second)
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         subscribed(vm)
         vm.select(SidebarItem.Trash)
         advanceUntilIdle()
@@ -186,8 +199,61 @@ class NotesViewModelTest {
 
     @Test
     fun pullToRefreshAsksForASync() = runTest(dispatcher) {
-        val vm = NotesViewModel(repository, sync)
+        val vm = NotesViewModel(repository, sync, settings)
         vm.refresh()
         assertEquals(1, sync.syncRequests)
+    }
+
+    @Test
+    fun newNoteInTodayOpensTodaysNoteFromTheTemplate() = runTest(dispatcher) {
+        settings.update { it.copy(dailyTemplate = "## Plan") }
+        val vm = NotesViewModel(repository, sync, settings)
+        subscribed(vm)
+        vm.select(SidebarItem.Today)
+        var opened: String? = null
+        vm.newNote { opened = it }
+        advanceUntilIdle()
+        assertEquals("today", opened)
+        assertEquals(listOf("## Plan" to true), repository.todayOpens)
+        assertEquals(SidebarItem.Today, vm.state.value.selection)
+        assertEquals(true, settings.settings.value.carryoverAsked)
+    }
+
+    @Test
+    fun journalLoadsOnlyInToday() = runTest(dispatcher) {
+        repository.journalDays = listOf(JournalDay("d1", "2026-12-13", done = 1, open = 0, migrated = 2))
+        val vm = NotesViewModel(repository, sync, settings)
+        backgroundScope.launch { vm.journal.collect {} }
+        advanceUntilIdle()
+        assertNull(vm.journal.value.days)
+        vm.select(SidebarItem.Today)
+        advanceUntilIdle()
+        assertEquals(repository.journalDays, vm.journal.value.days)
+        var opened: String? = null
+        vm.openDay(java.time.LocalDate.parse("2026-12-13")) { opened = it }
+        assertEquals("d1", opened)
+    }
+
+    @Test
+    fun carryoverAsksOnceThenRunsOnItsOwn() = runTest(dispatcher) {
+        repository.pending = 2
+        val vm = NotesViewModel(repository, sync, settings)
+        backgroundScope.launch { vm.journal.collect {} }
+        vm.carryOverIfNeeded()
+        advanceUntilIdle()
+        assertEquals(2, vm.journal.value.carryoverPrompt)
+        assertEquals(emptyList<Pair<String, Boolean>>(), repository.todayOpens)
+
+        vm.answerCarryover(bringIn = false) {}
+        vm.carryOverIfNeeded()
+        advanceUntilIdle()
+        assertNull(vm.journal.value.carryoverPrompt)
+        assertEquals("Not now moves nothing", emptyList<Pair<String, Boolean>>(), repository.todayOpens)
+
+        settings.update { it.copy(carryoverAsked = true) }
+        val later = NotesViewModel(repository, sync, settings)
+        later.carryOverIfNeeded()
+        advanceUntilIdle()
+        assertEquals("once asked, it carries without making a note", listOf("" to false), repository.todayOpens)
     }
 }

@@ -18,7 +18,7 @@ sealed interface SidebarItem {
     }
 
     companion object {
-        val smart = listOf(All, Untagged, Todo, Today, Pinned, Trash)
+        val smart = listOf(Today, All, Untagged, Todo, Pinned, Trash)
     }
 }
 

@@ -4,7 +4,7 @@ import ShuinCore
 // Layout, all offsets UTF-16 into the line, flags 0/1:
 //   block:  0 paragraph | 1 title | 2 heading level hashes0 hashes1 marker0 marker1 revealed
 //           | 3 quote depth prefix0 prefix1 revealed
-//           | 4 list kind(0 bullet,1 ordered,2 task,3 done) level indent0 indent1 marker0 marker1
+//           | 4 list kind(0 bullet,1 ordered,2 task,3 done,4 migrated) level indent0 indent1 marker0 marker1
 //               after0 after1 box0 box1 (-1 -1 without a box) contentStart
 //           | 5 rule revealed | 6 code position(1..3) isFence revealed
 //           | 7 table kind revealed n (pipeKind(0 leading,1 separator,2 closing) at cellStart){n}
@@ -33,6 +33,7 @@ enum LineSyntaxCode {
             case .bullet: kind = 0
             case .ordered: kind = 1
             case .task(let checked): kind = checked ? 3 : 2
+            case .migrated: kind = 4
             }
             out += [4, kind, item.level]
             r(item.indent); r(item.markerRange); r(item.afterMarker)

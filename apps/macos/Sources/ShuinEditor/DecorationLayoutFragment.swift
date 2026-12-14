@@ -185,6 +185,9 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
         text.enumerateAttribute(.shuinCheckbox, in: whole) { value, run, _ in
             if let checked = value as? Bool { drawCheckbox(run, checked: checked, at: point, in: context) }
         }
+        text.enumerateAttribute(.shuinMigratedBox, in: whole) { value, run, _ in
+            if value != nil { drawMigratedBox(run, at: point, in: context) }
+        }
     }
 
     private func glyphX(_ line: NSTextLineFragment, _ index: Int) -> CGFloat { GlyphGeometry.x(line, index) }
@@ -334,6 +337,33 @@ final class DecorationLayoutFragment: NSTextLayoutFragment {
             context.closePath()
             context.fillPath()
         }
+    }
+
+    private func drawMigratedBox(_ run: NSRange, at point: CGPoint, in context: CGContext) {
+        guard let line = textLineFragments.first(where: { NSLocationInRange(run.location, $0.characterRange) }) else {
+            return
+        }
+        let s = Theme.checkboxSize
+        let x = point.x + line.typographicBounds.minX + line.locationForCharacter(at: run.location).x
+        let y = lineCenterY(line, at: point)
+        let rect = CGRect(x: x, y: y - s / 2, width: s, height: s)
+        context.saveGState()
+        context.setStrokeColor(Theme.secondary.withAlphaComponent(0.65).cgColor)
+        context.setLineWidth(1.2)
+        context.setLineDash(phase: 0, lengths: [2.2, 1.8])
+        context.addPath(
+            CGPath(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerWidth: 4.5, cornerHeight: 4.5, transform: nil))
+        context.strokePath()
+        context.setLineDash(phase: 0, lengths: [])
+        context.setStrokeColor(Theme.secondary.cgColor)
+        context.setLineWidth(1.6)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        context.move(to: CGPoint(x: rect.minX + s * 0.40, y: rect.minY + s * 0.28))
+        context.addLine(to: CGPoint(x: rect.minX + s * 0.64, y: rect.midY))
+        context.addLine(to: CGPoint(x: rect.minX + s * 0.40, y: rect.maxY - s * 0.28))
+        context.strokePath()
+        context.restoreGState()
     }
 
     private func drawCheckbox(_ run: NSRange, checked: Bool, at point: CGPoint, in context: CGContext) {
