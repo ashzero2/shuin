@@ -1,5 +1,6 @@
 package app.shuin.android.data
 
+import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
 import app.shuin.core.NoteFilter
@@ -29,6 +30,15 @@ interface NotesRepository {
     suspend fun notes(query: NoteQuery): List<NoteRow>
     suspend fun note(id: String): NoteRow?
     suspend fun create(body: String = ""): NoteRow
+
+    /** A new note as it starts inside [tag] (none when null), RULES.md section 10. */
+    suspend fun newNote(tag: String?): NoteRow
+
+    /** Saves captured text (RULES.md section 10); null when it was blank. */
+    suspend fun capture(text: String, destination: CaptureDestination): NoteRow?
+
+    /** The normalised tag path, or null when [name] cannot be a tag. */
+    suspend fun normalizedTag(name: String): String?
     suspend fun commitEdit(id: String, base: String, text: String): EditOutcome
     suspend fun setPinned(id: String, pinned: Boolean)
     suspend fun trash(id: String)

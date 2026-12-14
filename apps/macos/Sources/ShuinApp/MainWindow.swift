@@ -16,8 +16,29 @@ enum Chrome {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var main: MainWindowController?
 
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // An Apple Event handler, not application(_:open:), which SwiftUI may route to its own scenes.
+        NSAppleEventManager.shared().setEventHandler(
+            self, andSelector: #selector(openURL(_:reply:)), forEventClass: AEEventClass(kInternetEventClass),
+            andEventID: AEEventID(kAEGetURL))
+    }
+
+    @objc private func openURL(_ event: NSAppleEventDescriptor, reply: NSAppleEventDescriptor) {
+        guard let text = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject))?.stringValue,
+            let url = URL(string: text)
+        else { return }
+        AppRuntime.capture.open(url)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        let model = AppRuntime.model
+        if let id = model.selectedNoteID { model.discardIfUntouched(id) }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         let model = AppRuntime.model
+        NSApp.servicesProvider = AppRuntime.captureService
+        _ = AppRuntime.capture
         model.appearance.apply()
         let main = MainWindowController(model: model)
         self.main = main

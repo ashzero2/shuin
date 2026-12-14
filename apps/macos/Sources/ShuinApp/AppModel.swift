@@ -91,8 +91,14 @@ final class AppModel {
     private(set) var tagTree: [TagNode] = []
 
     var selectedNoteID: String? {
-        didSet { if oldValue != selectedNoteID, oldValue != nil { showList() } }
+        didSet {
+            guard oldValue != selectedNoteID, let oldValue else { return }
+            discardIfUntouched(oldValue)
+            showList()
+        }
     }
+    /// The note `newNote` made and the body it started with; left unchanged, it is discarded.
+    @ObservationIgnored var untouchedNote: (id: String, body: String)?
     var focusRequest: String?
 
     @ObservationIgnored weak var activeEditor: EditorController?
@@ -162,6 +168,15 @@ final class AppModel {
     var tagIcons: TagIconChoices
     var editingTag: TagDraft?
     var tagToDelete: TagDeletion?
+    var showingWelcome = false
+    var captureSettings: CaptureSettings {
+        didSet {
+            guard captureSettings != oldValue else { return }
+            captureSettings.save(defaults)
+            onCaptureSettingsChange?()
+        }
+    }
+    @ObservationIgnored var onCaptureSettingsChange: (() -> Void)?
 
     var isSearching = false
     var showCounts = false
@@ -170,7 +185,7 @@ final class AppModel {
 
     @ObservationIgnored private var listTask: Task<Void, Never>?
     @ObservationIgnored private var sideTasks: [Task<Void, Never>] = []
-    @ObservationIgnored private var pendingSelectionID: String?
+    @ObservationIgnored var pendingSelectionID: String?
     /// What the current view's query returned; `notes` may also hold the open note after it stops matching.
     @ObservationIgnored private var listed: [Note] = []
     /// False until a new view or search has listed once: that first result may drop the open note.
@@ -189,6 +204,8 @@ final class AppModel {
         customAccent = saved.accent
         AppTheme.apply(Themes.theme(id: saved.id), accent: saved.accent)
         colors = ShuinColors(AppTheme.surfaces)
+        showingWelcome = !defaults.bool(forKey: Self.welcomeShownKey)
+        captureSettings = CaptureSettings.saved(defaults)
         self.sync = SyncController(store: store, credentialStore: credentials)
         startSidebarObservers()
         restartListObservation()
@@ -342,7 +359,12 @@ final class AppModel {
         // An empty note shows in any view while it is open (showList), so only Trash needs leaving.
         if sidebar == .trash || sidebar == nil { selectSidebar(.all) }
         setSearch("")
-        guard let note = try? store.createNote(body: "") else { return }
+        if let open = selectedNoteID { discardIfUntouched(open) }
+        var tag: String?
+        if case .tag(let path) = sidebar { tag = path }
+        let body = Capture.newNoteBody(inTag: tag)
+        guard let note = try? store.createNote(body: body) else { return }
+        untouchedNote = (note.id, body)
         // Selected in `apply`: selecting a row not yet listed makes SwiftUI's NSTableView re-enter its delegate.
         pendingSelectionID = note.id
         focusRequest = note.id

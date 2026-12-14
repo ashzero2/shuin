@@ -43,6 +43,19 @@ public func tags(_ env: Env, _ this: jobject?, _ body: jstring?) -> jstring? {
     javaString(env, TextRules.tags(in: swiftString(env, body)).joined(separator: "\n"))
 }
 
+/// An empty `tag` means none.
+@_cdecl("Java_app_shuin_core_ShuinCore_newNoteBody")
+public func newNoteBody(_ env: Env, _ this: jobject?, _ tag: jstring?) -> jstring? {
+    let tag = swiftString(env, tag)
+    return javaString(env, Capture.newNoteBody(inTag: tag.isEmpty ? nil : tag))
+}
+
+/// The normalised tag path, or an empty string when `name` cannot be a tag.
+@_cdecl("Java_app_shuin_core_ShuinCore_normalizedTag")
+public func normalizedTag(_ env: Env, _ this: jobject?, _ name: jstring?) -> jstring? {
+    javaString(env, TagEdit.normalizedName(swiftString(env, name)) ?? "")
+}
+
 /// One `FenceLine` raw value per line of `text`.
 @_cdecl("Java_app_shuin_core_ShuinCore_fenceRoles")
 public func fenceRoles(_ env: Env, _ this: jobject?, _ text: jstring?) -> jintArray? {

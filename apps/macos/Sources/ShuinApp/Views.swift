@@ -8,6 +8,13 @@ struct EditorPane: View {
     var body: some View {
         // The editor stays mounted (it keeps its text system alive); the placeholder covers it.
         NoteEditorView()
+            .sheet(
+                isPresented: Binding(
+                    get: { model.showingWelcome },
+                    set: { if !$0 && model.showingWelcome { model.finishWelcome(settingUpSync: false) } })
+            ) {
+                Themed { WelcomeSheet() }.environment(model)
+            }
             .overlay { EditorChrome() }
             .overlay {
                 if model.selectedNoteID == nil {

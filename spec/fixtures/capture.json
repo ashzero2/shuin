@@ -1,0 +1,36 @@
+{
+  "$comment": "Rules: spec/RULES.md section 10. kind: new (tag -> body), note (input + tag -> body), daily (day -> body), append (input body + text), match (input body is day's daily note -> output 'yes' or null).",
+  "version": 0,
+  "name": "capture",
+  "cases": [
+    { "name": "new note outside a tag is empty", "kind": "new", "input": "", "tag": null, "output": "" },
+    { "name": "new note in a tag starts with it below a blank title", "kind": "new", "input": "", "tag": "work", "output": "\n#work" },
+    { "name": "new note in a nested tag", "kind": "new", "input": "", "tag": "work/projects", "output": "\n#work/projects" },
+    { "name": "new note in a multi-word tag closes it", "kind": "new", "input": "", "tag": "reading list", "output": "\n#reading list#" },
+
+    { "name": "capture without a tag is the text", "kind": "note", "input": "Buy milk", "tag": null, "output": "Buy milk" },
+    { "name": "capture adds its tag below the text", "kind": "note", "input": "Buy milk", "tag": "inbox", "output": "Buy milk\n\n#inbox" },
+    { "name": "capture trims blank lines and trailing space", "kind": "note", "input": "\n  \nIdea\n\n  ", "tag": null, "output": "Idea" },
+    { "name": "capture keeps the first line's indent", "kind": "note", "input": "\n    let x = 1\n", "tag": null, "output": "    let x = 1" },
+    { "name": "capture keeps CRLF text as LF", "kind": "note", "input": "a\r\nb", "tag": null, "output": "a\nb" },
+    { "name": "capture with the tag already in it adds nothing", "kind": "note", "input": "Call Sam #Inbox", "tag": "inbox", "output": "Call Sam #Inbox" },
+    { "name": "a subtag is not the tag", "kind": "note", "input": "Plan #work/q1", "tag": "work", "output": "Plan #work/q1\n\n#work" },
+    { "name": "capture to a multi-word tag", "kind": "note", "input": "Dune", "tag": "reading list", "output": "Dune\n\n#reading list#" },
+    { "name": "an invalid tag is ignored", "kind": "note", "input": "x", "tag": "a#b", "output": "x" },
+    { "name": "blank capture saves nothing", "kind": "note", "input": " \n\t\n", "tag": "inbox", "output": null },
+
+    { "name": "a new daily note", "kind": "daily", "input": "", "day": "2026-12-03", "output": "# 2026-12-03\n#daily" },
+
+    { "name": "append to the daily note", "kind": "append", "input": "# 2026-12-03\n#daily", "text": "Standup at ten", "output": "# 2026-12-03\n#daily\n\nStandup at ten" },
+    { "name": "append drops trailing blank lines first", "kind": "append", "input": "# D\n\nfirst\n\n\n", "text": "second\n", "output": "# D\n\nfirst\n\nsecond" },
+    { "name": "append keeps a list as written", "kind": "append", "input": "# D", "text": "- [ ] milk\n- [ ] eggs", "output": "# D\n\n- [ ] milk\n- [ ] eggs" },
+    { "name": "append to an empty body", "kind": "append", "input": "  \n", "text": "x", "output": "x" },
+    { "name": "append nothing changes nothing", "kind": "append", "input": "# D", "text": "\n", "output": null },
+
+    { "name": "the day's daily note", "kind": "match", "input": "# 2026-12-03\n#daily\n\nhi", "day": "2026-12-03", "output": "yes" },
+    { "name": "the daily tag matches in any case and place", "kind": "match", "input": "2026-12-03\n\nnotes #Daily", "day": "2026-12-03", "output": "yes" },
+    { "name": "another day is not it", "kind": "match", "input": "# 2026-12-02\n#daily", "day": "2026-12-03", "output": null },
+    { "name": "the title without the tag is not it", "kind": "match", "input": "# 2026-12-03", "day": "2026-12-03", "output": null },
+    { "name": "a daily subtag is not it", "kind": "match", "input": "# 2026-12-03\n#daily/work", "day": "2026-12-03", "output": null }
+  ]
+}

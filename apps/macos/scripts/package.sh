@@ -45,6 +45,19 @@ cat > "$APP/Contents/Info.plist" <<PLIST
     <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSHumanReadableCopyright</key><string>Shuin contributors</string>
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>dev.shuin.app</string>
+        <key>CFBundleURLSchemes</key><array><string>shuin</string></array>
+    </dict></array>
+    <key>NSServices</key>
+    <array><dict>
+        <key>NSMenuItem</key><dict><key>default</key><string>Capture to Shuin</string></dict>
+        <key>NSMessage</key><string>captureText</string>
+        <key>NSPortName</key><string>Shuin</string>
+        <key>NSSendTypes</key><array><string>public.utf8-plain-text</string></array>
+        <key>NSRequiredContext</key><dict/>
+    </dict></array>
 </dict>
 </plist>
 PLIST

@@ -27,7 +27,7 @@ extension SelfTest {
             "Seal/seal.db and its WAL move to Shuin/shuin.db")
         expect(!fm.fileExists(atPath: old.path), "the emptied Seal folder is removed")
         write("stale", old.appendingPathComponent("seal.db"))
-        try? SealMigration.moveLibrary(in: support)
+        _ = try? SealMigration.moveLibrary(in: support)
         expect(read(new.appendingPathComponent("shuin.db")) == "db", "an existing shuin.db is never replaced")
 
         let suite = "app.shuin.migration-check"

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:icon="@drawable/shortcut_capture"
+        android:shortcutId="capture"
+        android:shortcutLongLabel="@string/capture_shortcut_long"
+        android:shortcutShortLabel="@string/capture_shortcut">
+        <intent
+            android:action="app.shuin.android.action.CAPTURE"
+            android:targetClass="app.shuin.android.ui.capture.CaptureActivity"
+            android:targetPackage="dev.shuin.app" />
+    </shortcut>
+    <shortcut
+        android:icon="@drawable/shortcut_new_note"
+        android:shortcutId="new_note"
+        android:shortcutShortLabel="@string/new_note_shortcut">
+        <intent
+            android:action="app.shuin.android.action.NEW_NOTE"
+            android:targetClass="app.shuin.android.MainActivity"
+            android:targetPackage="dev.shuin.app" />
+    </shortcut>
+</shortcuts>

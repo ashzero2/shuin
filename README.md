@@ -86,6 +86,11 @@ Downloaded this way the app isn't quarantined, so macOS opens it without the Pri
 step that an un-notarized browser download needs. Settings (Cmd-,) covers appearance, the editor's
 font and spacing, sync, and exporting every note as a zip of Markdown files.
 
+Quick capture (Settings ▸ Capture): press ⌃⌥N anywhere to jot something into your Inbox, today's
+daily note or a new note, without leaving the app you're in. It's also in the menu bar (optional), in
+every app's Services menu as Capture to Shuin, and scriptable from Shortcuts with
+`open "shuin://capture?text=Buy%20milk&to=daily"` (`to` is `inbox`, `daily` or `note`, plus `tag=`).
+
 ```sh
 cd apps/macos
 swift run -c release ShuinApp --demo               # 3-column shell on in-memory demo notes

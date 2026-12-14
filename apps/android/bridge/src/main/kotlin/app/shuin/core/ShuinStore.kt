@@ -41,6 +41,13 @@ sealed interface NoteFilter {
 
 enum class NoteSort { UPDATED, CREATED, TITLE }
 
+sealed interface CaptureDestination {
+    val code: Int
+    /** A new note, tagged [tag] unless null. */
+    data class Note(val tag: String?) : CaptureDestination { override val code = 0 }
+    data object Daily : CaptureDestination { override val code = 1 }
+}
+
 sealed interface EditOutcome {
     data object Saved : EditOutcome
     /** Typed text merged with a change that landed meanwhile; the editor must adopt [body]. */
@@ -69,6 +76,13 @@ class ShuinStore(path: String) : AutoCloseable {
     }
 
     fun create(body: String = ""): NoteRow = row(JSONObject(ShuinCore.storeCreate(live(), body)))
+
+    /** Saves captured text (spec/RULES.md section 10); null when it was blank. */
+    fun capture(text: String, destination: CaptureDestination): NoteRow? {
+        val tag = (destination as? CaptureDestination.Note)?.tag.orEmpty()
+        val raw = ShuinCore.storeCapture(live(), text, destination.code, tag)
+        return if (raw == "null") null else row(JSONObject(raw))
+    }
 
     /** Saves [text] typed on top of [base]; see [EditOutcome] for what the editor must do next. */
     fun commitEdit(id: String, base: String, text: String): EditOutcome {

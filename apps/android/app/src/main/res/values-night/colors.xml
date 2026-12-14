@@ -2,4 +2,7 @@
 <resources>
     <color name="shuin_list">#FF1A1917</color>
     <color name="shuin_accent">#FFE0705A</color>
+    <color name="shuin_widget">#FF1A1917</color>
+    <color name="shuin_widget_button">#FF24221F</color>
+    <color name="shuin_widget_text">#FFECE8E1</color>
 </resources>

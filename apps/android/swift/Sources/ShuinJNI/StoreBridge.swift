@@ -131,6 +131,19 @@ public func storeCreate(_ env: Env, _ this: jobject?, _ handle: jlong, _ body: j
     }
 }
 
+/// `destination` 0 is a new note tagged `tag` (none when empty), 1 the daily note. JSON `null` for blank text.
+@_cdecl("Java_app_shuin_core_ShuinCore_storeCapture")
+public func storeCapture(
+    _ env: Env, _ this: jobject?, _ handle: jlong, _ text: jstring?, _ destination: jint, _ tag: jstring?
+) -> jstring? {
+    run(env, nil) {
+        let tag = swiftString(env, tag)
+        let note = try store(handle).capture(
+            swiftString(env, text), to: destination == 1 ? .daily : .note(tag: tag.isEmpty ? nil : tag))
+        return try json(env, note.map { NoteRecord($0, withBody: true) })
+    }
+}
+
 /// Saves typed text that was based on `base`, merging with any change that landed meanwhile.
 @_cdecl("Java_app_shuin_core_ShuinCore_storeCommitEdit")
 public func storeCommitEdit(

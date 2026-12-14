@@ -1,5 +1,6 @@
 package app.shuin.android.data
 
+import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
 import app.shuin.core.NoteFilter
@@ -56,6 +57,26 @@ class FakeNotesRepository : NotesRepository {
         add(id, body, title = "")
         return notes.getValue(id)
     }
+
+    /** The tag each [newNote] was asked for; the body rule itself is pinned by spec/fixtures/capture.json. */
+    val newNoteTags = mutableListOf<String?>()
+
+    override suspend fun newNote(tag: String?): NoteRow {
+        newNoteTags += tag
+        return create(tag?.let { "\n#" + if (' ' in it) "$it#" else it }.orEmpty())
+    }
+
+    val captures = mutableListOf<Pair<String, CaptureDestination>>()
+
+    override suspend fun capture(text: String, destination: CaptureDestination): NoteRow? {
+        captures += text to destination
+        if (text.isBlank()) return null
+        return create(text)
+    }
+
+    /** Names containing `#` are rejected, like the core does; others are trimmed. */
+    override suspend fun normalizedTag(name: String): String? =
+        name.trim().takeIf { it.isNotEmpty() && '#' !in it }
 
     override suspend fun commitEdit(id: String, base: String, text: String): EditOutcome {
         commits += Triple(id, base, text)

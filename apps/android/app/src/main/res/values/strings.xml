@@ -196,4 +196,34 @@
     <string name="export_file_name">Shuin Notes %1$s.zip</string>
     <string name="settings_about">About</string>
     <string name="settings_version">Version</string>
+
+    <string name="settings_capture">Quick capture</string>
+    <string name="settings_capture_to">Save captures to</string>
+    <string name="settings_capture_detail">From the widget, the Quick Settings tile, the app icon\'s shortcuts and Share.</string>
+    <string name="settings_capture_tag">Tag new notes with</string>
+    <string name="settings_capture_tag_none">No tag</string>
+    <string name="settings_capture_tag_hint">e.g. ideas or work/inbox</string>
+    <string name="settings_capture_tag_invalid">That can\'t be a tag.</string>
+    <string name="capture_target_new_note">New note</string>
+    <string name="capture_target_inbox">Inbox</string>
+    <string name="capture_target_daily">Today\'s daily note</string>
+    <string name="action_save">Save</string>
+
+    <string name="capture_title">Quick capture</string>
+    <string name="capture_hint">Write something…</string>
+    <string name="capture_to">Saves to %1$s</string>
+    <string name="capture_to_tag">a new note in #%1$s</string>
+    <string name="capture_to_note">a new note</string>
+    <string name="capture_to_inbox">#inbox</string>
+    <string name="capture_to_daily">today\'s daily note</string>
+    <string name="capture_saved_tag">Saved to #%1$s</string>
+    <string name="capture_saved_note">Saved as a new note</string>
+    <string name="capture_saved_inbox">Saved to Inbox</string>
+    <string name="capture_saved_daily">Added to today\'s note</string>
+    <string name="capture_failed">Couldn\'t save. Your text is still here.</string>
+    <string name="capture_shortcut">Capture</string>
+    <string name="capture_shortcut_long">Quick capture</string>
+    <string name="new_note_shortcut">New note</string>
+    <string name="capture_tile">Capture</string>
+    <string name="capture_widget_description">Capture a thought or start a new note.</string>
 </resources>

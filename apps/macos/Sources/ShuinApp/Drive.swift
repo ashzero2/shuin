@@ -29,6 +29,8 @@ enum Drive {
         if scenario == "all" || scenario == "tags" { await tagPills(model) }
         if scenario == "all" || scenario == "tagicons" { await tagIcons(model) }
         if scenario == "all" || scenario == "themes" { await themes(model) }
+        if scenario == "all" || scenario == "welcome" { await welcome(model) }
+        if scenario == "all" || scenario == "capture" { await capture(model) }
         try? log.joined(separator: "\n").write(toFile: dir + "/log.txt", atomically: true, encoding: .utf8)
         print("drive done: \(shot) shots in \(dir)")
         exit(0)
@@ -245,7 +247,7 @@ enum Drive {
         for appearance in [Appearance.light, .dark] {
             AppRuntime.model.appearance = appearance
             await pause(0.5)
-            for tab in ["appearance", "editor", "sync", "data"] {
+            for tab in SettingsTab.allCases.map(\.rawValue) {
                 UserDefaults.standard.set(tab, forKey: "settingsTab")
                 await pause(0.6)
                 guard let w = NSApp.windows.first(where: { $0.isVisible && $0 !== window && $0.frame.width > 200 })

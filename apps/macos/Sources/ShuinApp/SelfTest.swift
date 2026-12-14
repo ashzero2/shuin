@@ -50,7 +50,9 @@ enum SelfTest {
         model.newNote()
         await settle()
         guard let id = model.selectedNoteID else { expect(false, "new note is selected"); return finish() }
-        expect(model.note(id)?.body == "", "new note starts empty: \(String(describing: model.note(id)?.body))")
+        expect(
+            model.note(id)?.body == "\n#work",
+            "a new note starts with the open tag: \(String(describing: model.note(id)?.body))")
         expect(model.sidebar == .tag("work"), "new note keeps the tag view")
         expect(model.notes.contains { $0.id == id }, "new note appears in the tag list while open")
         expect(model.focusRequest == nil, "editor consumed the focus request for the new note")
@@ -115,7 +117,9 @@ enum SelfTest {
         await syncFlows(model)
         await themes(model)
         migration()
+        await welcome(model)
         await tagManagement(model)
+        await capture()
         finish()
     }
 

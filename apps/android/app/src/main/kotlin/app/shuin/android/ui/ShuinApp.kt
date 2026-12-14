@@ -2,6 +2,8 @@ package app.shuin.android.ui
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.flow.Flow
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,10 +28,17 @@ import app.shuin.android.ui.notes.NotesRoute
 import app.shuin.android.ui.notes.NotesViewModel
 
 @Composable
-fun ShuinApp(container: AppContainer) {
+fun ShuinApp(container: AppContainer, newNoteRequests: Flow<Unit>) {
     val backStack = rememberNavBackStack(NotesDestination)
     val settings by container.settings.settings.collectAsStateWithLifecycle()
     val activity = LocalActivity.current
+    LaunchedEffect(newNoteRequests) {
+        newNoteRequests.collect {
+            val id = container.notes.newNote(null).id
+            while (backStack.size > 1) backStack.removeAt(backStack.lastIndex)
+            backStack.add(EditorDestination(id, isNew = true))
+        }
+    }
     NavDisplay(
         backStack = backStack,
         onBack = { if (!backStack.pop()) activity?.finish() },

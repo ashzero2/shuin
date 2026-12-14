@@ -107,12 +107,12 @@ class NotesViewModel(private val repository: NotesRepository, private val sync: 
     /** Inside a tag a new note starts tagged; views that can't show an empty note fall back to all notes. */
     fun newNote(onCreated: (String) -> Unit) {
         val current = selection.value
-        val body = if (current is SidebarItem.Tag) "\n#${tagLiteral(current.path)}" else ""
+        val tag = (current as? SidebarItem.Tag)?.path
         if (current !is SidebarItem.Tag && current != SidebarItem.All && current != SidebarItem.Today) {
             select(SidebarItem.All)
         }
         closeSearch()
-        viewModelScope.launch { onCreated(repository.create(body).id) }
+        viewModelScope.launch { onCreated(repository.newNote(tag).id) }
     }
 
     fun setPinned(id: String, pinned: Boolean) = launch { repository.setPinned(id, pinned) }

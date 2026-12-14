@@ -1,4 +1,5 @@
 import AppKit
+import ShuinCore
 import ShuinEditor
 import SwiftUI
 
@@ -171,6 +172,55 @@ struct EditorSettingsPane: View {
             }
             SettingsFooter("Drawn by the same editor you type in, at the current settings.")
         }
+    }
+}
+
+struct CaptureSettingsSection: View {
+    @Environment(AppModel.self) private var model
+
+    private func binding<T>(_ keyPath: WritableKeyPath<CaptureSettings, T>) -> Binding<T> {
+        Binding(
+            get: { model.captureSettings[keyPath: keyPath] },
+            set: { model.captureSettings[keyPath: keyPath] = $0 })
+    }
+
+    var body: some View {
+        let s = model.captureSettings
+        SettingsSection("Quick Capture") {
+            SettingsRow(
+                title: "Shortcut",
+                detail: AppRuntime.capture.shortcutTaken
+                    ? "Another app uses this shortcut. Pick a different one." : "Opens the capture panel from any app."
+            ) {
+                Picker("Shortcut", selection: binding(\.shortcut)) {
+                    ForEach(CaptureSettings.Shortcut.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .frame(width: 210)
+            }
+            SettingsRow(title: "Save to") {
+                SettingsSegmented(
+                    options: CaptureSettings.Destination.allCases.map { SettingsChoice(value: $0, label: $0.label) },
+                    selection: binding(\.destination))
+            }
+            if s.destination == .note {
+                SettingsRow(
+                    title: "Tag",
+                    detail: !s.tag.isEmpty && TagEdit.normalizedName(s.tag) == nil
+                        ? "Not a valid tag, so notes are saved untagged." : "Optional. Added below what you capture."
+                ) {
+                    TextField("", text: binding(\.tag), prompt: Text("e.g. ideas"))
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 210)
+                }
+            }
+            SettingsToggleRow(
+                title: "Show in menu bar", detail: "Capture and new notes from the menu bar.",
+                isOn: binding(\.showsMenuBarItem), showsDivider: false)
+        }
+        SettingsFooter(
+            "Daily note adds to today's note tagged #daily. Shortcuts and scripts can capture with "
+                + "shuin://capture?text=…, and any app's Services menu has Capture to Shuin.")
     }
 }
 

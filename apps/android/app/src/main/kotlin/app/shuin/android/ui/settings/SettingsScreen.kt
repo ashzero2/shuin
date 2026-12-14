@@ -22,6 +22,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
@@ -52,19 +54,21 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.shuin.android.R
+import app.shuin.android.data.settings.CaptureTarget
 import app.shuin.android.data.settings.LineSpacing
 import app.shuin.android.data.settings.NoteFont
 import app.shuin.android.data.settings.Settings
 import app.shuin.android.data.settings.ThemeMode
 import app.shuin.android.data.settings.TrashRetention
 import app.shuin.android.ui.account.statusText
+import app.shuin.android.ui.notes.NotesViewModel
 import app.shuin.android.ui.theme.ShuinTheme
 import app.shuin.android.ui.theme.Size
 import app.shuin.android.ui.theme.Space
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class Choice { THEME, FONT, SPACING, TRASH }
+private enum class Choice { THEME, FONT, SPACING, TRASH, CAPTURE, CAPTURE_TAG }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,6 +114,19 @@ fun SettingsRoute(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenAccou
                         lineSpacing = Settings().lineSpacing, checksSpelling = Settings().checksSpelling)
                 ) {
                     ActionRow(R.string.settings_restore_defaults, onClick = viewModel::restoreEditorDefaults)
+                }
+
+                Section(R.string.settings_capture)
+                ValueRow(
+                    R.string.settings_capture_to, stringResource(s.captureTarget.label()),
+                    detail = stringResource(R.string.settings_capture_detail),
+                ) { choice = Choice.CAPTURE }
+                if (s.captureTarget == CaptureTarget.NEW_NOTE) {
+                    ValueRow(
+                        R.string.settings_capture_tag,
+                        if (s.captureTag.isEmpty()) stringResource(R.string.settings_capture_tag_none)
+                        else "#" + NotesViewModel.tagLiteral(s.captureTag),
+                    ) { choice = Choice.CAPTURE_TAG }
                 }
 
                 Section(R.string.account_title)
@@ -161,8 +178,51 @@ fun SettingsRoute(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenAccou
         Choice.TRASH -> ChoiceDialog(R.string.settings_empty_trash, TrashRetention.entries, state.settings.trashRetention, { it.label() }) {
             viewModel.setTrashRetention(it); choice = null
         }
+        Choice.CAPTURE -> ChoiceDialog(R.string.settings_capture_to, CaptureTarget.entries, state.settings.captureTarget, { it.label() }) {
+            viewModel.setCaptureTarget(it); choice = null
+        }
+        Choice.CAPTURE_TAG -> TagDialog(state.settings.captureTag, onDismiss = { choice = null }) { name, rejected ->
+            viewModel.setCaptureTag(name) { ok -> if (ok) choice = null else rejected() }
+        }
         null -> {}
     }
+}
+
+@Composable
+private fun TagDialog(current: String, onDismiss: () -> Unit, onSave: (String, rejected: () -> Unit) -> Unit) {
+    val colors = ShuinTheme.colors
+    var text by remember { mutableStateOf(current) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.editor,
+        title = { Text(stringResource(R.string.settings_capture_tag)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { text = it; invalid = false },
+                singleLine = true,
+                isError = invalid,
+                placeholder = { Text(stringResource(R.string.settings_capture_tag_hint)) },
+                supportingText = if (invalid) {
+                    { Text(stringResource(R.string.settings_capture_tag_invalid)) }
+                } else null,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = colors.accent, cursorColor = colors.accent,
+                ),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onSave(text) { invalid = true } }) { Text(stringResource(R.string.action_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun CaptureTarget.label() = when (this) {
+    CaptureTarget.NEW_NOTE -> R.string.capture_target_new_note
+    CaptureTarget.INBOX -> R.string.capture_target_inbox
+    CaptureTarget.DAILY -> R.string.capture_target_daily
 }
 
 @Composable

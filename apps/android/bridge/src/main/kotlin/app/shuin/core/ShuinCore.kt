@@ -19,6 +19,12 @@ object ShuinCore {
     /** Newline-separated tag paths, in order of first appearance. */
     external fun tags(body: String): String
 
+    /** What a new note starts as when [tag] is open (empty for none); spec/RULES.md section 10. */
+    external fun newNoteBody(tag: String): String
+
+    /** The normalised path, or "" when [name] cannot be a tag. */
+    external fun normalizedTag(name: String): String
+
     /** One FenceLine raw value per line (0 none, 1 open, 2 code, 3 close). */
     external fun fenceRoles(text: String): IntArray
 
@@ -37,6 +43,7 @@ object ShuinCore {
     external fun storeNotes(handle: Long, filter: Int, tag: String, search: String, sort: Int, limit: Int): String
     external fun storeNote(handle: Long, id: String): String
     external fun storeCreate(handle: Long, body: String): String
+    external fun storeCapture(handle: Long, text: String, destination: Int, tag: String): String
     external fun storeCommitEdit(handle: Long, id: String, base: String, text: String): String
     external fun storeChange(handle: Long, id: String, change: Int)
     external fun storeEmptyTrash(handle: Long)

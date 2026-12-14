@@ -4,4 +4,7 @@
     <color name="shuin_accent">#FFB4412C</color>
     <color name="shuin_icon_background">#FFFAF8F4</color>
     <color name="shuin_icon_mark">#FFB4412C</color>
+    <color name="shuin_widget">#FFFAF8F4</color>
+    <color name="shuin_widget_button">#FFF0ECE4</color>
+    <color name="shuin_widget_text">#FF1D1B18</color>
 </resources>

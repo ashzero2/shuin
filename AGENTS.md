@@ -40,6 +40,9 @@ Shuin: self-hostable, tag-first markdown notes. Bear-class macOS app, native And
 - Name (ADR-009): the project was Seal until v0.2; "Seal" may appear only in the one-time migration code.
 - Settings (ADR-007): one short set on both apps (appearance, editor, sync, data); Source Sans 3 is the
   editor default everywhere; export names and Trash purging live in the shared core. Mac needs macOS 15.
+- Capture (ADR-010): new notes start with the open tag and are discarded if left untouched; capture
+  destinations (note, inbox, daily) are `spec/RULES.md` section 10 via `NoteStore.capture`. The Mac adds
+  a Capture settings tab, global shortcut panel, menu bar item, Services and `shuin://capture`.
 - Server (`server/`): `cmd/shuind` entry point, `internal/{api,auth,config,store}`. Handlers stay
   thin; SQL lives in `internal/store`. `deploy/` is the self-host kit: `get.sh` bootstraps, `shuin`
   manages (install, update, backup via `shuind backup`, restore); Caddy terminates TLS.

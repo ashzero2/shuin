@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.shuin.android.data.NotesExport
 import app.shuin.android.data.NotesRepository
+import app.shuin.android.data.settings.CaptureTarget
 import app.shuin.android.data.settings.LineSpacing
 import app.shuin.android.data.settings.NoteFont
 import app.shuin.android.data.settings.Settings
@@ -64,6 +65,23 @@ class SettingsViewModel(
         store.update { it.copy(trashRetention = retention) }
         val days = retention.days ?: return
         viewModelScope.launch { notes.purgeTrash(System.currentTimeMillis() - days * 86_400_000L) }
+    }
+
+    fun setCaptureTarget(target: CaptureTarget) = store.update { it.copy(captureTarget = target) }
+
+    /** Saves the capture tag (blank clears it); [onDone] gets false, and nothing is saved, when it can't be a tag. */
+    fun setCaptureTag(name: String, onDone: (Boolean) -> Unit) {
+        if (name.isBlank()) {
+            store.update { it.copy(captureTag = "") }
+            return onDone(true)
+        }
+        viewModelScope.launch {
+            // Accept the tag as typed in a note too: `#work`, `#big idea#`.
+            val bare = name.trim().removePrefix("#").let { if (' ' in it) it.removeSuffix("#") else it }
+            val path = notes.normalizedTag(bare)
+            if (path != null) store.update { it.copy(captureTag = path) }
+            onDone(path != null)
+        }
     }
 
     fun syncNow() = sync.syncNow()

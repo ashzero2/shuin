@@ -18,6 +18,7 @@ private func makeModel() -> AppModel {
             // Demo mode never touches the Keychain, and its tag icon choices start empty each run.
             let defaults = UserDefaults(suiteName: "app.shuin.demo") ?? .standard
             defaults.removePersistentDomain(forName: "app.shuin.demo")
+            if !CommandLine.arguments.contains("--welcome") { defaults.set(true, forKey: AppModel.welcomeShownKey) }
             return AppModel(store: store, credentials: MemoryCredentialStore(), defaults: defaults)
         }
         let path: String
@@ -26,7 +27,9 @@ private func makeModel() -> AppModel {
         } else {
             let support = try FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            try SealMigration.moveLibrary(in: support)
+            if try SealMigration.moveLibrary(in: support) {
+                UserDefaults.standard.set(true, forKey: SealMigration.cameFromSealKey)
+            }
             let dir = support.appendingPathComponent("Shuin", isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             path = dir.appendingPathComponent("shuin.db").path
@@ -48,6 +51,8 @@ enum AppRuntime {
     // A plain `let`, not `@State`: SwiftUI's @State is a macro whose plugin ships only with full
     // Xcode, and AppModel is a reference type that lives for the whole process anyway.
     static let model = makeModel()
+    static let capture = QuickCapture(model: model)
+    static let captureService = CaptureService()
 
     /// Sheets such as sign-in present over the main window, so Settings brings it forward first.
     static func showMainWindow() {
@@ -121,6 +126,7 @@ struct ShuinApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("New Note") { model.newNote() }
                     .keyboardShortcut("n")
+                Button("Quick Capture…") { AppRuntime.capture.show() }
             }
             CommandGroup(after: .textFormatting) {
                 Divider()
@@ -146,6 +152,10 @@ struct ShuinApp: App {
                 Button("Quote") { model.format(.quote) }.keyboardShortcut("'", modifiers: [.command, .shift])
                 Button("Indent") { model.format(.indent) }.keyboardShortcut("]")
                 Button("Outdent") { model.format(.outdent) }.keyboardShortcut("[")
+            }
+            // There is no help book, so the welcome takes the Help menu's place.
+            CommandGroup(replacing: .help) {
+                Button("Welcome to Shuin") { model.showingWelcome = true }
             }
             CommandMenu("Note") {
                 Button("Search Notes") { model.isSearching ? model.closeSearch() : model.openSearch() }

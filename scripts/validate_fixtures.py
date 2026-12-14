@@ -16,7 +16,10 @@ SHAPES = {
     "export.json": {"name": str, "titles": list, "files": list},
     "retag.json": {"name": str, "input": str, "tag": str, "output": str},  # to: str | null
     "tagicon.json": {"name": str, "path": str},  # icon: str | null
+    "capture.json": {"name": str, "kind": str, "input": str},  # output: str | null; per kind below
 }
+
+CAPTURE_KEYS = {"new": ("tag",), "note": ("tag",), "daily": ("day",), "append": ("text",), "match": ("day",)}
 
 
 def main() -> int:
@@ -66,6 +69,15 @@ def main() -> int:
                 errors.append(f"{where}: 'to' must be a string or null")
             if fname == "tagicon.json" and not ("icon" in case and (case["icon"] is None or isinstance(case["icon"], str))):
                 errors.append(f"{where}: 'icon' must be a string or null")
+            if fname == "capture.json":
+                keys = CAPTURE_KEYS.get(case.get("kind"))
+                if keys is None:
+                    errors.append(f"{where}: unknown kind {case.get('kind')!r}")
+                for key in keys or ():
+                    if key not in case or not (case[key] is None or isinstance(case[key], str)):
+                        errors.append(f"{where}: '{key}' must be a string or null")
+                if "output" not in case or not (case["output"] is None or isinstance(case["output"], str)):
+                    errors.append(f"{where}: 'output' must be a string or null")
             if fname == "export.json":
                 for key in ("titles", "files"):
                     if not all(isinstance(t, str) for t in case.get(key, [])):

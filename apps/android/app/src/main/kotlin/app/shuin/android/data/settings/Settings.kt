@@ -2,6 +2,7 @@ package app.shuin.android.data.settings
 
 import android.content.Context
 import androidx.core.content.edit
+import app.shuin.core.CaptureDestination
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -15,6 +16,9 @@ enum class LineSpacing(val dp: Float) { TIGHT(2f), NORMAL(4f), RELAXED(8f) }
 
 enum class TrashRetention(val days: Int?) { NEVER(null), THIRTY_DAYS(30) }
 
+/** Where quick capture saves (RULES.md section 10). */
+enum class CaptureTarget { NEW_NOTE, INBOX, DAILY }
+
 /** The same settings as the Mac app, minus line width (a phone is the column). */
 data class Settings(
     val theme: ThemeMode = ThemeMode.SYSTEM,
@@ -24,8 +28,20 @@ data class Settings(
     val checksSpelling: Boolean = true,
     val syncPaused: Boolean = false,
     val trashRetention: TrashRetention = TrashRetention.NEVER,
+    val captureTarget: CaptureTarget = CaptureTarget.INBOX,
+    /** A normalised tag path for [CaptureTarget.NEW_NOTE], or empty for none. */
+    val captureTag: String = "",
 ) {
+    val captureDestination: CaptureDestination
+        get() = when (captureTarget) {
+            CaptureTarget.NEW_NOTE -> CaptureDestination.Note(captureTag.ifEmpty { null })
+            CaptureTarget.INBOX -> CaptureDestination.Note(INBOX_TAG)
+            CaptureTarget.DAILY -> CaptureDestination.Daily
+        }
+
     companion object {
+        /** Capture.inboxTag in the shared core. */
+        const val INBOX_TAG = "inbox"
         const val DEFAULT_TEXT_SIZE = 18
         val TEXT_SIZES = 14..24
     }
@@ -58,6 +74,8 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
             checksSpelling = prefs.getBoolean(SPELLING, d.checksSpelling),
             syncPaused = prefs.getBoolean(SYNC_PAUSED, d.syncPaused),
             trashRetention = enumOr(prefs.getString(TRASH, null), d.trashRetention),
+            captureTarget = enumOr(prefs.getString(CAPTURE_TARGET, null), d.captureTarget),
+            captureTag = prefs.getString(CAPTURE_TAG, null) ?: d.captureTag,
         )
     }
 
@@ -69,6 +87,8 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
         putBoolean(SPELLING, s.checksSpelling)
         putBoolean(SYNC_PAUSED, s.syncPaused)
         putString(TRASH, s.trashRetention.name)
+        putString(CAPTURE_TARGET, s.captureTarget.name)
+        putString(CAPTURE_TAG, s.captureTag)
     }
 
     private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
@@ -82,5 +102,7 @@ class PreferencesSettingsStore(context: Context) : SettingsStore {
         const val SPELLING = "checksSpelling"
         const val SYNC_PAUSED = "syncPaused"
         const val TRASH = "trashRetention"
+        const val CAPTURE_TARGET = "captureTarget"
+        const val CAPTURE_TAG = "captureTag"
     }
 }

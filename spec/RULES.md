@@ -223,6 +223,26 @@ The user can choose another icon per tag. Choices are kept per device (not synce
 lower-cased path; renaming a tag moves its choice and its subtags' with it, deleting drops them.
 `spec/fixtures/tagicon.json` pins the defaults.
 
+## 10. New notes and capture
+
+`spec/fixtures/capture.json` pins this section. Tags below are normalised and written as in section 8;
+an invalid tag counts as no tag.
+
+**New note.** Made while a tag is open, a note starts as `\n` plus that tag's written form, with the
+caret on the empty first line; otherwise it starts empty. A new note left exactly as it started is
+discarded when the user leaves it.
+
+**Captured text** is cleaned first: `\r\n` becomes `\n`, leading blank lines (whitespace only) and
+trailing whitespace go. Nothing left means nothing is saved. Capture has three destinations:
+
+- **New note** with an optional tag: the text, then a blank line and the tag, unless one of the
+  text's tags already equals it case-insensitively (a subtag is not equal).
+- **Inbox**: a new note with the tag `inbox`.
+- **Daily note**: the day is the local date as `YYYY-MM-DD`. The day's daily note is the most
+  recently edited note outside Trash whose title (section 2) is the day and whose tags include
+  `daily` (case-insensitive, not a subtag). If there is none, it is created as `# YYYY-MM-DD\n#daily`.
+  The text is appended after the body's trailing whitespace is removed, separated by one blank line.
+
 ## Open questions
 
 - Bear compatibility check for: numeric-only tags, tags directly after `(`/`>`, trailing

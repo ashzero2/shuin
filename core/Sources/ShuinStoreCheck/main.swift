@@ -225,6 +225,36 @@ func tagEdits() throws {
     expectEqual(try store.notes(in: .all).count, 4, "deleting a tag keeps its notes")
 }
 
+// MARK: Capture
+
+func captures() throws {
+    let store = try NoteStore.inMemory()
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    let later = now.addingTimeInterval(60)
+
+    expectEqual(try store.capture(" \n", to: .inbox, now: now, calendar: utc), nil, "blank text saves nothing")
+    expectEqual(try store.capture("\n", to: .daily, now: now, calendar: utc), nil, "blank text makes no daily note")
+    expectEqual(try store.notes(in: .all).count, 0, "so the library stays empty")
+
+    let inbox = try store.capture("Call Sam", to: .inbox, now: now, calendar: utc)
+    expectEqual(inbox?.body, "Call Sam\n\n#inbox", "inbox capture is a new note tagged inbox")
+    expectEqual(inbox?.dirty, true, "a captured note is queued for sync")
+
+    let first = try store.capture("Standup", to: .daily, now: now, calendar: utc)
+    expectEqual(first?.body, "# 2026-11-27\n#daily\n\nStandup", "the first capture of a day makes its daily note")
+    let second = try store.capture("Lunch", to: .daily, now: later, calendar: utc)
+    expectEqual(second?.id, first?.id, "later captures that day go to the same note")
+    expectEqual(second?.body, "# 2026-11-27\n#daily\n\nStandup\n\nLunch", "and are appended")
+    expectEqual(second?.updatedAt, later, "appending counts as an edit")
+
+    try store.trash(id: first!.id, now: later)
+    let fresh = try store.capture("Again", to: .daily, now: later, calendar: utc)
+    expect(fresh != nil && fresh?.id != first?.id, "a trashed daily note is not reused")
+    let tomorrow = try store.capture("Next", to: .daily, now: now.addingTimeInterval(86_400), calendar: utc)
+    expectEqual(tomorrow?.title, "2026-11-28", "a new day gets a new daily note")
+}
+
 // MARK: Sync rules (no rule may lose an edit)
 
 func syncRules() throws {
@@ -570,6 +600,7 @@ func perf() throws {
 do {
     try run()
     try tagEdits()
+    try captures()
     try syncRules()
     if !CommandLine.arguments.contains("--no-perf") { try perf() }
 } catch {

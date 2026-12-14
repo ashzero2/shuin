@@ -2,6 +2,7 @@ package app.shuin.android.ui.settings
 
 import app.shuin.android.data.FakeNotesRepository
 import app.shuin.android.data.NotesExport
+import app.shuin.android.data.settings.CaptureTarget
 import app.shuin.android.data.settings.NoteFont
 import app.shuin.android.data.settings.Settings
 import app.shuin.android.data.settings.SettingsStore
@@ -104,5 +105,25 @@ class SettingsViewModelTest {
         vm.export { object : OutputStream() { override fun write(b: Int) = throw IOException("disk full") } }
         advanceUntilIdle()
         assertEquals(ExportStatus.Failed, vm.state.value.export)
+    }
+
+    @Test
+    fun captureTargetAndTagAreSaved() = runTest(dispatcher) {
+        val vm = viewModel()
+        assertEquals(CaptureTarget.INBOX, store.settings.value.captureTarget)
+        vm.setCaptureTarget(CaptureTarget.NEW_NOTE)
+        val results = mutableListOf<Boolean>()
+        vm.setCaptureTag("#big idea#") { results += it }
+        advanceUntilIdle()
+        assertEquals(CaptureTarget.NEW_NOTE, store.settings.value.captureTarget)
+        assertEquals("big idea", store.settings.value.captureTag)
+
+        vm.setCaptureTag("a#b") { results += it }
+        advanceUntilIdle()
+        assertEquals("an invalid tag is not saved", "big idea", store.settings.value.captureTag)
+
+        vm.setCaptureTag("  ") { results += it }
+        assertEquals("", store.settings.value.captureTag)
+        assertEquals(listOf(true, false, true), results)
     }
 }

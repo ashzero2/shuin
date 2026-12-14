@@ -124,7 +124,7 @@ extension SelfTest {
 
     // MARK: SyncController against the real server
 
-    private static func eventually(timeout: Double = 8, _ condition: @MainActor () -> Bool) async -> Bool {
+    static func eventually(timeout: Double = 8, _ condition: @MainActor () -> Bool) async -> Bool {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
             if condition() { return true }

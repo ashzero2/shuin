@@ -12,6 +12,7 @@ struct SettingsView: View {
                 switch tab {
                 case .appearance: AppearanceSettings(tab: $tab)
                 case .editor: EditorSettingsPane()
+                case .capture: SettingsPane { CaptureSettingsSection() }
                 case .sync: SyncSettings()
                 case .data: DataSettings()
                 }
@@ -26,12 +27,13 @@ struct SettingsView: View {
 }
 
 enum SettingsTab: String, CaseIterable {
-    case appearance, editor, sync, data
+    case appearance, editor, capture, sync, data
 
     var title: String {
         switch self {
         case .appearance: "Appearance"
         case .editor: "Editor"
+        case .capture: "Capture"
         case .sync: "Sync"
         case .data: "Data"
         }
@@ -41,6 +43,7 @@ enum SettingsTab: String, CaseIterable {
         switch self {
         case .appearance: "circle.lefthalf.filled"
         case .editor: "textformat"
+        case .capture: "square.and.pencil"
         case .sync: "arrow.triangle.2.circlepath"
         case .data: "externaldrive"
         }

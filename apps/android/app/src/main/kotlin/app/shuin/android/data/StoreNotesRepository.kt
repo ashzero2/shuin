@@ -1,9 +1,11 @@
 package app.shuin.android.data
 
 import app.shuin.android.data.sync.LibraryEvents
+import app.shuin.core.CaptureDestination
 import app.shuin.core.EditOutcome
 import app.shuin.core.ExportedNote
 import app.shuin.core.NoteRow
+import app.shuin.core.ShuinCore
 import app.shuin.core.ShuinStore
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Deferred
@@ -51,6 +53,17 @@ class StoreNotesRepository(
     override suspend fun note(id: String): NoteRow? = read { note(id) }
 
     override suspend fun create(body: String): NoteRow = write { create(body) }
+
+    override suspend fun newNote(tag: String?): NoteRow = write { create(ShuinCore.newNoteBody(tag.orEmpty())) }
+
+    override suspend fun capture(text: String, destination: CaptureDestination): NoteRow? {
+        val note = read { capture(text, destination) }
+        if (note != null) edited()
+        return note
+    }
+
+    // Read through the store so the Swift library is loaded off the main thread first.
+    override suspend fun normalizedTag(name: String): String? = read { ShuinCore.normalizedTag(name) }.ifEmpty { null }
 
     override suspend fun commitEdit(id: String, base: String, text: String): EditOutcome {
         val outcome = read { commitEdit(id, base, text) }

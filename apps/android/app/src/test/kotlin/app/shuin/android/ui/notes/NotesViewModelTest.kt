@@ -105,6 +105,18 @@ class NotesViewModelTest {
         vm.newNote { created = it }
         advanceUntilIdle()
         assertEquals("\n#big idea#", repository.notes.getValue(created!!).body)
+        assertEquals(listOf("work/shuin", "big idea"), repository.newNoteTags)
+    }
+
+    @Test
+    fun aNewNoteOutsideATagStartsEmpty() = runTest(dispatcher) {
+        val vm = NotesViewModel(repository, sync)
+        subscribed(vm)
+        var created: String? = null
+        vm.newNote { created = it }
+        advanceUntilIdle()
+        assertEquals(listOf<String?>(null), repository.newNoteTags)
+        assertEquals("", repository.notes.getValue(created!!).body)
     }
 
     @Test

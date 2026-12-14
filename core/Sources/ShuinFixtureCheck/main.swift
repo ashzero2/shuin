@@ -15,8 +15,14 @@ struct MergeCase: Decodable {
     let name: String; let base: String; let local: String; let remote: String; let merged: String?
 }
 struct FlagCase: Decodable { let name: String; let base: Bool?; let local: Bool; let remote: Bool; let merged: Bool }
-struct RetagCase: Decodable { let name: String; let input: String; let tag: String; let to: String?; let output: String }
+struct RetagCase: Decodable {
+    let name: String; let input: String; let tag: String; let to: String?; let output: String
+}
 struct TagIconCase: Decodable { let name: String; let path: String; let icon: String? }
+struct CaptureCase: Decodable {
+    let name: String; let kind: String; let input: String; let tag: String?; let day: String?; let text: String?
+    let output: String?
+}
 struct FixtureFile<Case: Decodable>: Decodable { let cases: [Case] }
 
 func fixturesDirectory() -> URL {
@@ -80,6 +86,24 @@ for c in load("flags.json", as: FlagCase.self) {
 for c in load("retag.json", as: RetagCase.self) {
     let got = c.to.map { TagEdit.rename(c.tag, to: $0, in: c.input) } ?? TagEdit.remove(c.tag, from: c.input)
     check("retag", c.name, got: got, want: c.output)
+}
+for c in load("capture.json", as: CaptureCase.self) {
+    let got: String? =
+        switch c.kind {
+        case "new": Capture.newNoteBody(inTag: c.tag)
+        case "note": Capture.noteBody(c.input, tag: c.tag)
+        case "daily": Capture.dailyNoteBody(day: c.day ?? "")
+        case "append": Capture.appending(c.text ?? "", to: c.input)
+        case "match": Capture.isDailyNote(c.input, day: c.day ?? "") ? "yes" : nil
+        default: "unknown kind \(c.kind)"
+        }
+    check("capture", c.name, got: got, want: c.output)
+}
+do {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+    let lateUTC = Date(timeIntervalSince1970: 1_796_330_000)  // 2026-12-03 20:33 UTC, the 4th in India
+    check("capture", "the day is the local one", got: Capture.dayTitle(lateUTC, calendar: calendar), want: "2026-12-04")
 }
 for c in load("tagicon.json", as: TagIconCase.self) {
     check("tagicon", c.name, got: TagIcons.defaultIcon(forPath: c.path)?.id, want: c.icon)
@@ -288,6 +312,14 @@ do {
         got: Fence.lineRoles(in: "a\r\n```\r\n~~~\r\n```\r\nb\n~~~~\nunclosed"),
         want: [.none, .open, .code, .close, .none, .open, .code])
 }
+
+// The welcome notes teach syntax by example; examples in code spans must not become real tags.
+check(
+    "welcome", "titles", got: WelcomeNotes.bodies.map(TextRules.title(of:)),
+    want: ["Welcome to Shuin", "Tags, nested and multi-word", "Formatting"])
+check(
+    "welcome", "tags", got: WelcomeNotes.bodies.map(TextRules.tags(in:)),
+    want: [["shuin/start here"], ["shuin/tags"], ["shuin/formatting"]])
 
 print("\(total - failures)/\(total) fixture checks passed")
 exit(failures == 0 ? 0 : 1)
